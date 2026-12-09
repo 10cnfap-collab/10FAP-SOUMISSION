@@ -259,7 +259,15 @@ td.cb input,th.cb input{accent-color:var(--accent);width:17px;height:17px}
 @media (max-width:640px){.bscore{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .bscore div{background:var(--ground);border-radius:8px;padding:10px;font-size:12.5px;color:var(--muted)}
 .bscore b{display:block;font-family:var(--f-display);font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+.fiche{border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.fiche summary{cursor:pointer;font-weight:600;font-size:14px}
+.fmt-grid{display:grid;grid-template-columns:1fr;gap:12px}
+.fmt-row{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:13px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.fmt-row select{max-width:160px}
+.chip.s-oralposter{background:#e8f0fe;color:#1a4fb4}.chip.s-attente{background:#fff4e0;color:#9a5b00}
+.band-orale{color:var(--oral)}.band-oralposter{color:#1a4fb4}.band-poster{color:var(--ok)}.band-attente{color:#9a5b00}.band-refuse{color:var(--danger)}
 .ncount{font-size:12px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.eqnote{color:#8a5a00;margin-top:4px}
 .ncount.multi{color:var(--accent)}
 .subtabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:4px 0 2px}
 .subtabs button{border:0;background:none;padding:10px 12px;font-weight:500;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
@@ -425,7 +433,7 @@ function gas(fn,...a){ return new Promise((res,rej)=>{ google.script.run.withSuc
 const mem={};
 const store={ get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):(k in mem?mem[k]:d); }catch(e){ return k in mem?mem[k]:d; } },
   set(k,v){ mem[k]=v; try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
-const LK={abs:"fap10v4_abs",msg:"fap10v4_msg",cfg:"fap10v4_cfg",log:"fap10v4_log"};
+const LK={abs:"fap10v5_abs",msg:"fap10v5_msg",cfg:"fap10v5_cfg",log:"fap10v5_log"};
 const pad=n=>String(n).padStart(4,"0");
 
 function seedDemo(){
@@ -448,9 +456,9 @@ function seedDemo(){
   }
   A.sort((a,b)=>a.date.localeCompare(b.date)).forEach((a,i)=>a.ref="FAP10-"+pad(i+1));
   [3,11,19].forEach(i=>{ A[i].prenom="Amina"; A[i].email="amina.exemple@demo.dz"; }); A[5].auteurs="Exemple A.¹, Démo B.², Amina EXEMPLE¹"; A[8].auteurs="Démo B.¹, Test C.²";
-  const ids=["originalite","methodologie","resultats","conclusion","redaction"];
-  A.forEach((a,i)=>{ if(i%3===2) return; const base=4+rnd()*5; a.evals=["Pr Exemple A.","Dr Démo B."].slice(0,i%2?1:2).map(by=>({by,source:"Comité scientifique (démo)",commentaire:"Appréciation d'exemple.",at:new Date().toISOString(),
-    notes:Object.fromEntries(ids.map(k=>[k,Math.max(0,Math.min(10,Math.round((base+rnd()*3-1.5)*2)/2))]))})); });
+  const ids=["adequation","originalite","problematique","methodologie","resultats","interpretation","redaction","ethique"];
+  A.forEach((a,i)=>{ if(i%3===2) return; const base=2+rnd()*2.6; a.evals=["Pr Exemple A.","Dr Démo B."].slice(0,i%2?1:2).map(by=>({by,source:"Comité scientifique (démo)",commentaire:"Appréciation d'exemple.",at:new Date().toISOString(),
+    notes:Object.fromEntries(ids.map(k=>[k,Math.max(1,Math.min(5,Math.round(base+rnd()*1.6-0.8)))])),decision:["orale","poster","reserve","attente"][Math.floor(rnd()*4)],confiance:"Moyen",conflit:"Aucun",forts:"Point fort d'exemple.",faibles:"Point faible d'exemple."})); });
   store.set(LK.abs,A);
   const d=n=>new Date(now-n*36e5).toISOString();
   store.set(LK.msg,[
@@ -472,11 +480,11 @@ const LocalAPI={
   async adminSendMail(t,refs,subject,body,modele,mark){ if(mark==="bourse"){ const L=store.get(LK.abs,[]); L.forEach(a=>{ if(refs.includes(a.ref)) a.bourse_notifie=new Date().toISOString(); }); store.set(LK.abs,L); } const log=store.get(LK.log,[]); log.push({date:new Date().toISOString(),modele,objet:subject,nb:refs.length,refs:refs.join(", ")}); store.set(LK.log,log); return {sent:refs.length,failed:[],quota:null}; },
   async adminUpdateAbstract(t,ref,o){ const L=store.get(LK.abs,[]); const a=L.find(x=>x.ref===ref); Object.assign(a,o,{modifie:new Date().toISOString()}); store.set(LK.abs,L); return a; },
   async adminBourseSave(t,updates){ const L=store.get(LK.abs,[]); const out=[]; (updates||[]).forEach(u=>{ const a=L.find(x=>x.ref===u.ref); if(!a) return; ["bourse_note","bourse_statut","bourse_orig"].forEach(k=>{ if(k in u) a[k]=String(u[k]??""); }); out.push(a); }); store.set(LK.abs,L); return out; },
-  async adminEvalSave(t,ref,ev){ const L=store.get(LK.abs,[]); const a=L.find(x=>x.ref===ref); const e={by:String(ev.by||"").trim(),notes:ev.notes||{},commentaire:ev.commentaire||"",source:ev.source||"",avis:ev.avis||"",at:new Date().toISOString()};
+  async adminEvalSave(t,ref,ev){ const L=store.get(LK.abs,[]); const a=L.find(x=>x.ref===ref); const e={...ev,by:String(ev.by||"").trim(),notes:ev.notes||{},commentaire:ev.commentaire||"",source:ev.source||"",at:new Date().toISOString()};
     if(!e.by) throw new Error("Indiquez le nom de l'évaluateur."); a.evals=(a.evals||[]).filter(x=>x.by.toLowerCase()!==e.by.toLowerCase()).concat([e]); store.set(LK.abs,L); return a; },
   async adminEvalDelete(t,ref,by){ const L=store.get(LK.abs,[]); const a=L.find(x=>x.ref===ref); a.evals=(a.evals||[]).filter(x=>x.by.toLowerCase()!==String(by).toLowerCase()); store.set(LK.abs,L); return a; },
   async adminEvalImport(t,list){ const L=store.get(LK.abs,[]); const out=[],missing=[]; (list||[]).forEach(ev=>{ const a=L.find(x=>x.ref===String(ev.ref||"").toUpperCase()); if(!a){ missing.push(ev.ref); return; }
-    const e={by:String(ev.by||"Comité").trim(),notes:ev.notes||{},commentaire:ev.commentaire||"",source:ev.source||"",avis:ev.avis||"",at:new Date().toISOString()}; a.evals=(a.evals||[]).filter(x=>x.by.toLowerCase()!==e.by.toLowerCase()).concat([e]); out.push(a); });
+    const e={...ev,by:String(ev.by||"Comité").trim(),notes:ev.notes||{},commentaire:ev.commentaire||"",source:ev.source||"",at:new Date().toISOString()}; delete e.ref; a.evals=(a.evals||[]).filter(x=>x.by.toLowerCase()!==e.by.toLowerCase()).concat([e]); out.push(a); });
     store.set(LK.abs,L); return {updated:out,missing}; },
   async adminDeleteAbstract(t,ref){ store.set(LK.abs,store.get(LK.abs,[]).filter(x=>x.ref!==ref)); return {ok:true,ref}; },
   async adminTestMail(){ return {ok:true,info:{}}; },
@@ -797,38 +805,88 @@ function adminList(){
 
 /* ================== ÉVALUATION SCIENTIFIQUE ================== */
 const EVAL_DEFAULT={
+  scale:5,
   criteria:[
-    {id:"originalite",label:"Originalité et intérêt scientifique",weight:20,desc:"Nouveauté de la question, apport par rapport à l'existant, intérêt pour la communauté pharmaceutique."},
-    {id:"methodologie",label:"Rigueur méthodologique",weight:25,desc:"Objectif clair, schéma d'étude adapté, population ou échantillon, méthodes d'analyse et statistiques décrites."},
-    {id:"resultats",label:"Résultats et analyse",weight:25,desc:"Résultats présentés et chiffrés, cohérents avec la méthode, analyse pertinente."},
-    {id:"conclusion",label:"Conclusion et apport pour la pratique",weight:15,desc:"Conclusion fondée sur les résultats, retombées pour la pratique, la santé publique ou la recherche."},
-    {id:"redaction",label:"Clarté et respect des consignes",weight:15,desc:"Structure IMRaD, rédaction, mots-clés, respect du nombre de mots et de la thématique."}
+    {id:"adequation",short:"Adéq.",label:"Adéquation avec les thématiques et les objectifs du congrès",weight:10,desc:"Le travail s'inscrit-il dans les thématiques et les objectifs du congrès ?"},
+    {id:"originalite",short:"Orig.",label:"Originalité et caractère innovant du travail",weight:15,desc:"Nouveauté de la question ou de l'approche, apport par rapport à l'existant."},
+    {id:"problematique",short:"Probl.",label:"Clarté de la problématique et pertinence des objectifs",weight:10,desc:"Question clairement posée, objectifs précis et justifiés."},
+    {id:"methodologie",short:"Méth.",label:"Rigueur et pertinence de la méthodologie adoptée",weight:20,desc:"Schéma d'étude adapté, population, matériel, méthodes d'analyse et statistiques."},
+    {id:"resultats",short:"Rés.",label:"Qualité, pertinence et solidité des résultats présentés",weight:20,desc:"Résultats présentés, chiffrés et cohérents avec la méthode."},
+    {id:"interpretation",short:"Interp.",label:"Qualité de l'interprétation, de la discussion et des conclusions",weight:10,desc:"Conclusions fondées sur les résultats, limites discutées."},
+    {id:"redaction",short:"Réd.",label:"Qualité rédactionnelle, clarté et structuration du résumé",weight:10,desc:"Structure IMRaD, clarté, respect des consignes."},
+    {id:"ethique",short:"Éth.",label:"Respect des considérations éthiques et de l'intégrité scientifique, lorsque pertinent",weight:5,desc:"Accord éthique, consentement, intégrité (doublons, plagiat, données)."}
   ],
-  seuilOrale:75, seuilPoster:50
+  bands:[
+    {min:85,k:"orale",label:"Excellent",orient:"Priorité à l'oral"},
+    {min:75,k:"oralposter",label:"Très bon",orient:"Oral ou poster"},
+    {min:65,k:"poster",label:"Bon / satisfaisant",orient:"Poster recommandé"},
+    {min:55,k:"attente",label:"Faible / limite",orient:"Liste d'attente ou discussion"},
+    {min:0,k:"refuse",label:"Insuffisant",orient:"Refus proposé"}
+  ],
+  ecart:15,
+  equity:{on:true,maxOral:1,maxTotal:2}
 };
-const AVIS={orale:{l:"Orale",k:"orale"},poster:{l:"Poster",k:"poster"},revision:{l:"Révision",k:"revision"},refuse:{l:"Refus",k:"refuse"}};
-const EG=()=>CFG.evalGrid||(CFG.evalGrid=JSON.parse(JSON.stringify(EVAL_DEFAULT)));
+const AVIS={orale:{l:"Priorité orale",k:"orale"},oralposter:{l:"Oral ou poster",k:"oralposter"},poster:{l:"Poster",k:"poster"},attente:{l:"Liste d'attente",k:"attente"},refuse:{l:"Refus proposé",k:"refuse"},revision:{l:"Révision",k:"revision"}};
+const DECISIONS={orale:"Acceptation en communication orale",poster:"Acceptation en communication affichée (poster)",reserve:"Acceptation sous réserve de modifications",attente:"Proposition à placer sur liste d'attente",refus:"Refus de la proposition",reorientation:"Réorientation vers un autre axe"};
+const ORAL_ITEMS=["Importance et portée scientifique du travail","Maturité des résultats et intérêt de leur discussion","Capacité à développer un message scientifique structuré","Intérêt pour un échange scientifique avec l'auditoire"];
+const POSTER_ITEMS=["Clarté du message scientifique principal","Possibilité de présenter les résultats sous forme visuelle","Capacité à synthétiser le travail","Potentiel de discussion et d'échange avec les participants"];
+const APPRECIATIONS=["","Très favorable","Favorable","Peu favorable"];
+const EG=()=>{ if(!CFG.evalGrid) CFG.evalGrid=JSON.parse(JSON.stringify(EVAL_DEFAULT)); const g=CFG.evalGrid;
+  if(!g.scale) g.scale=10; if(!Array.isArray(g.bands)||!g.bands.length) g.bands=[{min:g.seuilOrale??75,k:"orale",label:"Orale",orient:"Communication orale"},{min:g.seuilPoster??50,k:"poster",label:"Poster",orient:"Poster"},{min:0,k:"refuse",label:"Refus",orient:"Refus proposé"}];
+  if(!g.ecart) g.ecart=15; if(!g.equity) g.equity={on:true,maxOral:1,maxTotal:2}; return g; };
+const crShort=c=>c.short||c.label.split(" ")[0];
+const bandOf=sc=>{ if(sc==null) return null; return [...EG().bands].sort((x,y)=>y.min-x.min).find(b=>sc>=b.min)||null; };
 const evalsOf=a=>Array.isArray(a.evals)?a.evals:[];
 function evalTotal(e){ const C=EG().criteria, wsum=C.reduce((t,c)=>t+(+c.weight||0),0)||100; let got=0,used=0;
-  C.forEach(c=>{ const v=e.notes&&e.notes[c.id]; if(v!=null&&v!==""){ got+=(+c.weight||0)*(+v)/10; used+=(+c.weight||0); } });
+  C.forEach(c=>{ const v=e.notes&&e.notes[c.id]; if(v!=null&&v!==""){ got+=(+c.weight||0)*(+v)/EG().scale; used+=(+c.weight||0); } });
   return used?Math.round(got/wsum*1000)/10:null; }
 function scoreOf(a){ const T=evalsOf(a).map(evalTotal).filter(x=>x!=null); return T.length?Math.round(T.reduce((t,x)=>t+x,0)/T.length*10)/10:null; }
 function spread(a){ const T=evalsOf(a).map(evalTotal).filter(x=>x!=null); return T.length>1?Math.round((Math.max(...T)-Math.min(...T))*10)/10:0; }
-function suggest(a){ const sc=scoreOf(a); if(sc==null) return ""; const g=EG(); return sc>=g.seuilOrale?"orale":sc>=g.seuilPoster?"poster":"refuse"; }
-const avisChip=k=>k?`<span class="chip s-${AVIS[k].k}">${AVIS[k].l}</span>`:`<span class="small">—</span>`;
+function suggest(a){ const b=bandOf(scoreOf(a)); return b?b.k:""; }
+const avisChip=k=>k&&AVIS[k]?`<span class="chip s-${AVIS[k].k}">${AVIS[k].l}</span>`:`<span class="small">—</span>`;
 
 /* ---- nombre de soumissions par auteur ---- */
 const normName=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z\s-]/g," ").replace(/\s+/g," ").trim();
 function authorKey(a){ return (a.email||"").toLowerCase().trim()||normName(a.prenom+" "+a.nom); }
 function submitCounts(){ const m={}; (S.data?S.data.abstracts:[]).forEach(a=>{ const k=authorKey(a); m[k]=(m[k]||0)+1; }); return m; }
 function nameN(a,cnt){ cnt=cnt||submitCounts(); const n=cnt[authorKey(a)]||1; return `${esc(a.prenom+" "+a.nom)} <span class="ncount${n>1?" multi":""}" title="${n} soumission${n>1?"s":""} de cet auteur">(${n})</span>`; }
-function splitAuthors(txt){ return String(txt||"").replace(/[¹²³⁴⁵⁶⁷⁸⁹⁰*†‡§]/g,"").split(/[,;\n]|\s+et\s+|\s+and\s+/i).map(x=>x.replace(/\d+/g,"").replace(/\s+/g," ").trim()).filter(x=>x.length>=3&&/[a-zA-ZÀ-ÿ]/.test(x)); }
-function authorIndex(){ const m={};
+/* ---- règle d'équité entre auteurs ----
+   Chaque auteur présentateur (auteur correspondant) a les mêmes chances : au plus maxOral communication(s) orale(s)
+   et maxTotal communications retenues, quel que soit le nombre de résumés soumis. Ses résumés les mieux notés sont retenus. */
+const RETAINED=new Set(["orale","poster"]);
+function equityMap(){ const Q=EG().equity, out={}, by={}; if(!S.data) return out;
+  S.data.abstracts.forEach(a=>(by[authorKey(a)]=by[authorKey(a)]||[]).push(a));
+  Object.values(by).forEach(L=>{
+    /* avis suggéré par le score, corrigé par le quota */
+    const ok=L.filter(a=>["orale","oralposter","poster"].includes(suggest(a))).sort((x,y)=>scoreOf(y)-scoreOf(x)||x.ref.localeCompare(y.ref));
+    let nO=0; ok.forEach((a,i)=>{ const k=suggest(a); let adj=k, why="", sh="";
+      if(Q.on&&i>=Q.maxTotal){ adj="attente"; why="Hors quota auteur : "+(i+1)+"e résumé le mieux noté de cet auteur (maximum "+Q.maxTotal+" retenus)"; sh="Hors quota auteur ("+(i+1)+"e)"; }
+      else if(Q.on&&k==="orale"&&nO>=Q.maxOral){ adj="oralposter"; why="Un oral par auteur : cet auteur a déjà un résumé mieux noté en priorité orale"; sh="Un oral par auteur"; }
+      if(adj==="orale") nO++;
+      out[a.ref]={adj,why,sh,rank:i+1,of:ok.length}; });
+    /* décisions déjà prises par le comité */
+    const dec=L.filter(a=>RETAINED.has(a.decision)), dO=dec.filter(a=>a.decision==="orale").length;
+    L.forEach(a=>{ const o=out[a.ref]||(out[a.ref]={adj:suggest(a),why:"",rank:0,of:ok.length}); o.ret=dec.length; o.oral=dO;
+      o.over=Q.on&&(dec.length>Q.maxTotal||dO>Q.maxOral); }); });
+  return out; }
+function equityNote(a,eq,short){ eq=eq||equityMap(); const x=eq[a.ref]; return x&&x.why?`<div class="small eqnote" title="${esc(x.why)}">⚖ ${esc(short?x.sh:x.why)}</div>`:""; }
+function splitAuthors(txt){ return String(txt||"").replace(/[¹²³⁴⁵⁶⁷⁸⁹⁰*†‡§˒‘’'`´]/g,"").split(/[,;\n]|\s+et\s+|\s+and\s+/i).map(x=>x.replace(/\d+/g,"").replace(/^\s*(dr|pr|prof|professeur|docteur|mme|mlle|mr)\.?\s+/i,"").replace(/\s+/g," ").trim()).filter(x=>x.length>=3&&/[a-zA-ZÀ-ÿ]/.test(x)); }
+function authorIndex(){
+  /* Une personne = nom de famille + initiale du prénom. « Bachir NABTI » (auteur correspondant), « Nabti B. » et « NABTI Bachir » sont regroupés ;
+     les chaînes non séparées (plus de 4 mots) ne sont pas comptées. */
+  const toks=n=>normName(n).split(" ").filter(Boolean), known={};
+  const cands=n=>{ const t=toks(n); if(!t.length||t.length>4) return []; const L=t.filter(w=>w.length>1), I=t.filter(w=>w.length===1);
+    if(L.length===1) return [L[0]+"_"+(I[0]||"")];
+    const K=[]; L.forEach(w=>{ const o=t.find(x=>x!==w); K.push(w+"_"+(o?o[0]:"")); }); return K; };
+  S.data.abstracts.forEach(a=>{ const k=normName(a.nom).split(" ").filter(w=>w.length>1).join(" ")+"_"+(normName(a.prenom)[0]||""); known[k]=(known[k]||0)+2; });
+  S.data.abstracts.forEach(a=>splitAuthors(a.auteurs).forEach(n=>{ const c=cands(n); if(c.length===1) known[c[0]]=(known[c[0]]||0)+1; }));
+  const m={};
   S.data.abstracts.forEach(a=>{ const seen=new Set();
-    const add=(name,role)=>{ const k=normName(name).split(" ").sort().join(" "); if(!k||seen.has(k)) return; seen.add(k); const r=m[k]||(m[k]={name,refs:[],corr:0}); r.refs.push(a.ref); if(role==="corr") r.corr++; };
-    add(a.prenom+" "+a.nom,"corr"); splitAuthors(a.auteurs).forEach(n=>add(n,"co")); });
-  return Object.values(m).sort((x,y)=>y.refs.length-x.refs.length||x.name.localeCompare(y.name)); }
-
+    const add=(name,key,role)=>{ if(!key||seen.has(key)) return; seen.add(key); const r=m[key]||(m[key]={names:{},refs:[],corr:0}); r.names[name]=(r.names[name]||0)+(role==="corr"?3:1); r.refs.push(a.ref); if(role==="corr") r.corr++; };
+    add(a.prenom+" "+a.nom, normName(a.nom).split(" ").filter(w=>w.length>1).join(" ")+"_"+(normName(a.prenom)[0]||""), "corr");
+    splitAuthors(a.auteurs).forEach(n=>{ const c=cands(n); if(!c.length) return; add(n, c.find(k=>known[k])||c[0], "co"); }); });
+  return Object.values(m).map(r=>({name:Object.entries(r.names).sort((x,y)=>y[1]-x[1]||y[0].length-x[0].length)[0][0],variants:Object.keys(r.names),refs:r.refs.sort(),corr:r.corr}))
+    .sort((x,y)=>y.refs.length-x.refs.length||x.name.localeCompare(y.name)); }
 /* ---- similarité et sessions ---- */
 const STOP=new Set("exemple texte demonstration plateforme alors aussi autre autres avant avec avoir cela celle celles celui cette ceux chez comme comment dans des donc dont elle elles encore entre etait etaient etre fait faire leur leurs lors mais meme moins nous notre nos par parmi pas peu plus pour quand que quel quelle quelles quels qui sans selon ses son sont sous sur tous tout toute toutes tres une vers vous etude etudes travail travaux resultats resultat objectif objectifs methode methodes conclusion introduction patient patients cas total moyen moyenne ainsi afin cours chez annee annees mois jours permet permis montre montrent realise realisee realisees observe observee ayant analyse analyses donnees groupe groupes nombre niveau niveaux partie type types valeur valeurs ensemble prise base present presente presentes cadre service services pharmacien pharmaciens pharmacie pharmaceutique pharmaceutiques avons ete cette entre".split(" "));
 function stem(w){ return w.length>5?w.replace(/(ements|ement|ations|ation|ites|ite|iques|ique|euses|euse|eux|elles|elle|aux|ees|ee|es|s|e)$/,""):w.replace(/s$/,""); }
@@ -870,76 +928,90 @@ function proposeSessions(list,size){
 function autoName(theme,terms){ const t=terms.filter(Boolean).map(x=>x.replace(/-/g," ")); const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
   return t.length?cap(t.join(", ")):theme; }
 function sessionPool(mode){ return S.data.abstracts.filter(a=>{ const d=a.decision||"en_attente";
-  return mode==="orales"?d==="orale":mode==="acceptes"?(d==="orale"||d==="poster"):mode==="tous"?true:d!=="refuse"; }); }
+  return mode==="orales"?d==="orale":mode==="posters"?d==="poster":mode==="acceptes"?(d==="orale"||d==="poster"):mode==="tous"?true:d!=="refuse"; }); }
 
 /* ---- vue ---- */
 function adminEval(){
   const sub=S.evTab||"notes";
   const A=S.data.abstracts, done=A.filter(a=>evalsOf(a).length).length, sc=A.map(scoreOf).filter(x=>x!=null);
-  const sg={orale:0,poster:0,refuse:0}; A.forEach(a=>{ const k=suggest(a); if(k) sg[k]++; });
+  const sg={}; A.forEach(a=>{ const k=suggest(a); if(k) sg[k]=(sg[k]||0)+1; }); const B=[...EG().bands].sort((x,y)=>y.min-x.min);
   const tabs=[["notes","Notation"],["sessions","Sessions proposées"],["auteurs","Auteurs"],["grille","Grille d'évaluation"]];
-  return `<div class="kpis" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+  return `<div class="kpis" style="grid-template-columns:repeat(${2+B.length},minmax(0,1fr))">
      <div class="kpi" style="cursor:default"><b>${done} / ${A.length}</b><span>Résumés évalués</span></div>
      <div class="kpi" style="cursor:default"><b>${sc.length?Math.round(sc.reduce((t,x)=>t+x,0)/sc.length):"—"}</b><span>Score moyen /100</span></div>
-     <div class="kpi" style="cursor:default"><b style="color:var(--oral)">${sg.orale}</b><span>Avis : orale (≥ ${EG().seuilOrale})</span></div>
-     <div class="kpi" style="cursor:default"><b style="color:var(--ok)">${sg.poster}</b><span>Avis : poster (≥ ${EG().seuilPoster})</span></div>
-     <div class="kpi" style="cursor:default"><b style="color:var(--danger)">${sg.refuse}</b><span>Avis : refus</span></div></div>
+     ${B.map(b=>`<button class="kpi" data-evband="${b.k}"><b class="band-${b.k}">${sg[b.k]||0}</b><span>${esc(b.orient)}<br><span class="small">${b.min>0?"≥ "+b.min:"< "+(B[B.indexOf(b)-1]||{min:0}).min}</span></span></button>`).join("")}</div>
    <nav class="subtabs">${tabs.map(([k,l])=>`<button data-evtab="${k}" aria-current="${sub===k}">${l}</button>`).join("")}</nav>
    ${({notes:evNotes,sessions:evSessions,auteurs:evAuthors,grille:evGrid})[sub]()}`; }
-function evFiltered(){ const q=(S.evQ||"").trim().toLowerCase(), f=S.evF||"all";
-  return S.data.abstracts.filter(a=>(f==="all"||(f==="todo"?!evalsOf(a).length:f==="done"?evalsOf(a).length:f==="ecart"?spread(a)>=20:suggest(a)===f))&&(!S.evTheme||a.thematique===S.evTheme)&&
+function evFiltered(){ S._eq=equityMap(); const q=(S.evQ||"").trim().toLowerCase(), f=S.evF||"all";
+  return S.data.abstracts.filter(a=>(f==="all"||(f==="todo"?!evalsOf(a).length:f==="done"?evalsOf(a).length:f==="ecart"?spread(a)>=EG().ecart:f==="equite"?!!((S._eq||{})[a.ref]||{}).why:suggest(a)===f))&&(!S.evTheme||a.thematique===S.evTheme)&&
     (!q||[a.ref,a.titre,a.nom,a.prenom,a.motscles].join(" ").toLowerCase().includes(q)))
    .sort((x,y)=>(scoreOf(y)??-1)-(scoreOf(x)??-1)||x.ref.localeCompare(y.ref)); }
 function evNotes(){
-  const L=evFiltered(), cnt=submitCounts(); let rank=0;
+  const L=evFiltered(), cnt=submitCounts(), eq=equityMap(), Q=EG().equity; let rank=0;
   return `<div class="toolbar"><input class="search" id="ev-q" type="search" placeholder="Rechercher : référence, titre, auteur, mot-clé…" value="${esc(S.evQ||"")}">
-     <select class="box" id="ev-f">${[["all","Tous les résumés"],["todo","Non évalués"],["done","Évalués"],["orale","Avis : orale"],["poster","Avis : poster"],["refuse","Avis : refus"],["ecart","Écart ≥ 20 points entre évaluateurs"]].map(([k,l])=>`<option value="${k}"${(S.evF||"all")===k?" selected":""}>${l}</option>`).join("")}</select>
+     <select class="box" id="ev-f">${[["all","Tous les résumés"],["todo","Non évalués"],["done","Évalués"],...[...EG().bands].sort((x,y)=>y.min-x.min).map(b=>[b.k,"Orientation : "+b.orient]),["ecart","Écart ≥ "+EG().ecart+" points entre évaluateurs (3e expert)"],["equite","Ajustés par la règle d'équité (quota auteur)"]].map(([k,l])=>`<option value="${k}"${(S.evF||"all")===k?" selected":""}>${l}</option>`).join("")}</select>
      <select class="box" id="ev-theme"><option value="">Toutes les thématiques</option>${CFG.themes.map(t=>`<option${t===S.evTheme?" selected":""}>${esc(t)}</option>`).join("")}</select></div>
    <div class="toolbar"><label class="btn ghost sm" style="cursor:pointer">Importer une évaluation (JSON)<input type="file" id="ev-import" accept=".json,application/json" hidden></label>
      <button class="btn ghost sm" id="ev-bourse">Reporter les scores dans la bourse</button><button class="btn ghost sm" id="ev-csv">Exporter l'évaluation (Excel)</button>
      <span class="spacer"></span><span class="small">Évaluateur : <b>${esc(evaluator()||"non renseigné")}</b> <button class="btn text sm" id="ev-who">Changer</button></span></div>
-   <div class="table-wrap"><table class="evtable"><thead><tr><th>Rang</th><th>Réf.</th><th>Titre</th><th>Auteur (soumissions)</th>${EG().criteria.map(c=>`<th title="${esc(c.label)} · ${c.weight} %">${esc(c.label.split(" ")[0])}</th>`).join("")}<th>Score /100</th><th>Avis suggéré</th><th>Décision</th><th></th></tr></thead><tbody>
+   <div class="table-wrap"><table class="evtable"><thead><tr><th>Rang</th><th>Réf.</th><th>Titre</th><th>Auteur (soumissions)</th>${EG().criteria.map(c=>`<th title="${esc(c.label)} · ${c.weight} %">${esc(crShort(c))}</th>`).join("")}<th>Score /100</th><th>Avis suggéré</th><th>Décision</th><th></th></tr></thead><tbody>
    ${L.length?L.map(a=>{ const s=scoreOf(a), E=evalsOf(a); if(s!=null) rank++;
      const mean=id=>{ const v=E.map(e=>e.notes&&e.notes[id]).filter(x=>x!=null&&x!==""); return v.length?Math.round(v.reduce((t,x)=>t+ +x,0)/v.length*10)/10:"—"; };
      return `<tr><td>${s!=null?`<span class="rank">${rank}</span>`:""}</td><td class="mono">${esc(a.ref)}</td><td><div class="t-title">${esc(a.titre)}</div><div class="small">${esc(a.thematique)} · ${esc(a.type_travail)}</div></td>
      <td>${nameN(a,cnt)}<div class="small">${esc(a.etablissement)}</div></td>${EG().criteria.map(c=>`<td class="mono">${mean(c.id)}</td>`).join("")}
-     <td>${s!=null?`<b class="rank" style="font-size:16px">${s}</b><div class="totbar"><i style="width:${s}%"></i></div><div class="small">${E.length} évaluation${E.length>1?"s":""}${spread(a)>=20?` · <span style="color:var(--danger)">écart ${spread(a)}</span>`:""}</div>`:`<span class="small">non évalué</span>`}</td>
-     <td>${avisChip(suggest(a))}</td><td>${chip(a.decision||"en_attente")}</td><td><button class="btn sm" data-evopen="${esc(a.ref)}">${E.some(e=>e.by.toLowerCase()===(evaluator()||"").toLowerCase())?"Modifier":"Évaluer"}</button></td></tr>`; }).join("")
+     <td>${s!=null?`<b class="rank" style="font-size:16px">${s}</b><div class="totbar"><i style="width:${s}%"></i></div><div class="small">${E.length} évaluation${E.length>1?"s":""}${spread(a)>=EG().ecart?` · <span style="color:var(--danger)">écart ${spread(a)} : 3e expert</span>`:""}</div>`:`<span class="small">non évalué</span>`}</td>
+     <td>${Q.on&&eq[a.ref]&&eq[a.ref].why?`<s class="small" style="opacity:.6">${(AVIS[suggest(a)]||{}).l||""}</s> `+avisChip(eq[a.ref].adj)+equityNote(a,eq,1):avisChip(suggest(a))}${(()=>{ const d=[...new Set(E.map(e=>e.decision).filter(Boolean))]; return d.length?`<div class="small" style="margin-top:4px">${d.map(x=>esc((DECISIONS[x]||x).replace("Acceptation en communication ","").replace("Acceptation ","").replace("Proposition à placer sur ","").replace("de la proposition",""))).join(" / ")}</div>`:""; })()}</td><td>${chip(a.decision||"en_attente")}</td><td><button class="btn sm" data-evopen="${esc(a.ref)}">${E.some(e=>e.by.toLowerCase()===(evaluator()||"").toLowerCase())?"Modifier":"Évaluer"}</button></td></tr>`; }).join("")
      :`<tr><td colspan="${9+EG().criteria.length}" class="empty">Aucun résumé ne correspond à ces filtres.</td></tr>`}</tbody></table></div>
-   <p class="small">Score = moyenne des évaluateurs, chacun noté sur la grille (notes de 0 à 10 pondérées). L'avis suggéré n'est qu'une aide : la décision reste à prendre dans la fiche du résumé, qui envoie l'e-mail à l'auteur.</p>`; }
+   <p class="small">Score pondéré = (note ÷ ${EG().scale}) × poids du critère ; le score final est la moyenne des évaluateurs. ${Q.on?`Règle d'équité active : au plus ${Q.maxOral} oral et ${Q.maxTotal} communications retenues par auteur présentateur, ses résumés les mieux notés d'abord ; l'avis suggéré en tient compte, la note scientifique ne change pas. `:""}Le score mesure la qualité scientifique : l'attribution orale ou poster reste une décision du comité (adéquation au format, équilibre des thèmes, places disponibles), prise dans la fiche du résumé, qui envoie l'e-mail à l'auteur.</p>`; }
 function evSessions(){
   const mode=S.sesMode||"non_refuses", size=S.sesSize||3, cnt=submitCounts(), saved=CFG.sessions||[], byRef={}; S.data.abstracts.forEach(a=>byRef[a.ref]=a);
   const list=S.sesDraft||saved, used=new Set(list.flatMap(s=>s.refs));
   return `<div class="card" style="display:flex;flex-direction:column;gap:12px"><h3 style="font-size:17px">Regrouper les résumés proches en sessions</h3>
-     <p class="small" style="margin:0">Les résumés sont rapprochés d'après leur titre, leurs mots-clés et leur texte, en priorité à l'intérieur de la même thématique. Chaque session reçoit un nom proposé, modifiable avant l'enregistrement.</p>
-     <div class="wgrid"><div class="field"><label for="ses-mode">Résumés à regrouper</label><select class="box" id="ses-mode">${[["non_refuses","Tous sauf les refusés"],["acceptes","Acceptés (orale et poster)"],["orales","Acceptés en communication orale"],["tous","Tous les résumés"]].map(([k,l])=>`<option value="${k}"${mode===k?" selected":""}>${l} (${sessionPool(k).length})</option>`).join("")}</select></div>
-       <div class="field"><label for="ses-size">Résumés par session</label><select class="box" id="ses-size">${[3,4,5,6].map(n=>`<option${n===size?" selected":""}>${n}</option>`).join("")}</select></div></div>
+     <p class="small" style="margin:0">Pour les posters, choisissez « Acceptés en poster » et 20 résumés par session. Les résumés sont rapprochés d'après leur titre, leurs mots-clés et leur texte, en priorité à l'intérieur de la même thématique. Chaque session reçoit un nom proposé, modifiable avant l'enregistrement.</p>
+     <div class="wgrid"><div class="field"><label for="ses-mode">Résumés à regrouper</label><select class="box" id="ses-mode">${[["non_refuses","Tous sauf les refusés"],["acceptes","Acceptés (orale et poster)"],["orales","Acceptés en communication orale"],["posters","Acceptés en poster"],["tous","Tous les résumés"]].map(([k,l])=>`<option value="${k}"${mode===k?" selected":""}>${l} (${sessionPool(k).length})</option>`).join("")}</select></div>
+       <div class="field"><label for="ses-size">Résumés par session</label><select class="box" id="ses-size">${[3,4,5,6,8,10,15,20,25].map(n=>`<option${n===size?" selected":""}>${n}</option>`).join("")}</select></div></div>
      <div class="row"><button class="btn" id="ses-go">${list.length?"Recalculer les sessions":"Proposer les sessions"}</button>${S.sesDraft?`<button class="btn" id="ses-save" style="background:var(--ok)">Enregistrer ces sessions</button><button class="btn ghost" id="ses-cancel">Annuler</button>`:""}${list.length?`<button class="btn ghost" id="ses-csv">Exporter (Excel)</button>`:""}<span class="small">${S.sesDraft?"Proposition non enregistrée.":saved.length?saved.length+" session(s) enregistrée(s).":""}</span></div></div>
    ${list.length?`<div class="ses-grid">${list.map((s,k)=>`<div class="card ses"><div class="row" style="gap:8px"><span class="mono small">${esc(s.id||("SE"+String(k+1).padStart(2,"0")))}</span><span class="small">${esc(s.theme||"")}</span><span class="spacer"></span>${s.coh!=null?`<span class="small" title="Proximité moyenne des résumés">proximité ${s.coh} %</span>`:""}</div>
        <input class="box ses-name" data-sesname="${k}" value="${esc(s.name)}" aria-label="Nom de la session">
        ${s.refs.map(r=>{ const a=byRef[r]; if(!a) return `<div class="small">${esc(r)} (supprimé)</div>`; const sc=scoreOf(a); return `<div class="ses-item"><div><span class="mono small">${esc(r)}</span> ${chip(a.decision||"en_attente")}<div class="t-title" style="font-size:13.5px">${esc(a.titre)}</div><div class="small">${nameN(a,cnt)} · ${esc(a.etablissement)}${sc!=null?` · <b>${sc}</b>/100`:""}</div></div>
          <select class="box" data-sesmove="${k}|${esc(r)}" style="padding:4px 6px;font-size:12px" aria-label="Déplacer ${esc(r)}"><option value="">Déplacer…</option>${list.map((t,j)=>j===k?"":`<option value="${j}">vers ${esc(t.id||("SE"+(j+1)))}</option>`).join("")}<option value="new">vers une nouvelle session</option><option value="out">retirer</option></select></div>`; }).join("")}</div>`).join("")}</div>
      ${(()=>{ const out=sessionPool(mode).filter(a=>!used.has(a.ref)); return out.length?`<div class="notice warn">${out.length} résumé(s) de la sélection ne sont dans aucune session : ${out.map(a=>esc(a.ref)).join(", ")}.</div>`:""; })()}`:`<div class="card empty">Aucune session pour l'instant. Choisissez les résumés à regrouper puis cliquez sur « Proposer les sessions ».</div>`}`; }
+function equityTable(){ const Q=EG().equity, eq=equityMap(), by={}; S.data.abstracts.forEach(a=>(by[authorKey(a)]=by[authorKey(a)]||[]).push(a));
+  const rows=Object.values(by).filter(L=>L.length>Q.maxTotal||L.some(a=>eq[a.ref]&&(eq[a.ref].why||eq[a.ref].over))).sort((x,y)=>y.length-x.length);
+  if(!Q.on) return `<div class="notice">La règle d'équité entre auteurs est désactivée (onglet Grille d'évaluation).</div>`;
+  return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><h3 style="font-size:17px">Équité entre auteurs</h3>
+    <p class="small" style="margin:0">Règle : au plus <b>${Q.maxOral}</b> oral et <b>${Q.maxTotal}</b> communications retenues par auteur présentateur, quel que soit le nombre de résumés soumis. Pour chaque auteur, ses résumés les mieux notés sont retenus en priorité.</p>
+    ${rows.length?`<div class="table-wrap"><table><thead><tr><th>Auteur présentateur (soumissions)</th><th>Résumés classés par score</th><th>Décisions du comité</th></tr></thead><tbody>${rows.map(L=>{ const a0=L[0], o=eq[a0.ref]||{}; const S2=L.slice().sort((x,y)=>(scoreOf(y)??-1)-(scoreOf(x)??-1));
+      return `<tr><td><b>${esc(a0.prenom+" "+a0.nom)}</b> <span class="ncount multi">(${L.length})</span></td><td class="small">${S2.map(a=>{ const e=eq[a.ref]||{}; return `<button class="btn text sm" data-open="${esc(a.ref)}" style="padding:0 8px 0 0" title="${esc(a.titre)}${e.why?" — "+esc(e.why):""}">${esc(a.ref.replace(/^FAP10-/,""))}${scoreOf(a)!=null?" · "+scoreOf(a):""}${e.why?" ⚖":""}</button>`; }).join(" ")}</td>
+        <td>${o.over?`<span class="chip s-refuse">Quota dépassé</span><div class="small">${o.ret} retenus dont ${o.oral} oral(s)</div>`:`<span class="small">${o.ret} retenu(s) dont ${o.oral} oral(s)</span>`}</td></tr>`; }).join("")}</tbody></table></div>`:`<p class="small">Aucun auteur ne dépasse le quota.</p>`}
+    <p class="small" style="margin:0">⚖ = avis suggéré ajusté par la règle. « Quota dépassé » porte sur les décisions déjà enregistrées (Accepté – Orale / Poster). Un résumé hors quota peut être réintégré si un autre co-auteur le présente.</p></div>`; }
 function evAuthors(){
   const L=authorIndex(), q=normName(S.auQ||""), byRef={}; S.data.abstracts.forEach(a=>byRef[a.ref]=a);
   const F=L.filter(x=>!q||normName(x.name).includes(q));
-  return `<div class="toolbar"><input class="search" id="au-q" type="search" placeholder="Rechercher un auteur…" value="${esc(S.auQ||"")}"><span class="small">${L.length} auteurs distincts · ${L.filter(x=>x.refs.length>1).length} figurent sur plusieurs résumés</span></div>
+  return equityTable()+`<div class="toolbar"><input class="search" id="au-q" type="search" placeholder="Rechercher un auteur…" value="${esc(S.auQ||"")}"><span class="small">${L.length} auteurs distincts · ${L.filter(x=>x.refs.length>1).length} figurent sur plusieurs résumés</span></div>
    <div class="table-wrap"><table><thead><tr><th>Auteur (soumissions)</th><th>Auteur correspondant</th><th>Résumés</th></tr></thead><tbody>
-   ${F.slice(0,400).map(x=>`<tr><td><b>${esc(x.name)}</b> <span class="ncount${x.refs.length>1?" multi":""}">(${x.refs.length})</span></td><td class="small">${x.corr?x.corr+" fois":"—"}</td><td class="small">${x.refs.map(r=>`<button class="btn text sm" data-open="${esc(r)}" style="padding:0 6px 0 0" title="${esc(byRef[r]?byRef[r].titre:"")}">${esc(r)}</button>`).join(" ")}</td></tr>`).join("")||`<tr><td colspan="3" class="empty">Aucun auteur.</td></tr>`}</tbody></table></div>
+   ${F.slice(0,400).map(x=>`<tr><td><b>${esc(x.name)}</b> <span class="ncount${x.refs.length>1?" multi":""}">(${x.refs.length})</span>${x.variants.length>1?`<div class="small">aussi écrit : ${x.variants.filter(v=>v!==x.name).slice(0,4).map(esc).join(" · ")}</div>`:""}</td><td class="small">${x.corr?x.corr+" fois":"—"}</td><td class="small">${x.refs.map(r=>`<button class="btn text sm" data-open="${esc(r)}" style="padding:0 6px 0 0" title="${esc(byRef[r]?byRef[r].titre:"")}">${esc(r)}</button>`).join(" ")}</td></tr>`).join("")||`<tr><td colspan="3" class="empty">Aucun auteur.</td></tr>`}</tbody></table></div>
    <p class="small">Le nombre entre parenthèses compte les résumés où le nom apparaît, comme auteur correspondant ou co-auteur. Les noms sont rapprochés sans tenir compte des accents ni de l'ordre prénom/nom.</p>`; }
 function evGrid(){ const G=EG(), w=G.criteria.reduce((t,c)=>t+(+c.weight||0),0);
   return `<div class="card" style="display:flex;flex-direction:column;gap:14px"><h3 style="font-size:17px">Grille d'évaluation scientifique</h3>
-    <p class="small" style="margin:0">Chaque critère est noté de 0 à 10 par l'évaluateur, puis pondéré. Le score final est sur 100.${w!==100?` <b style="color:var(--danger)">Les poids totalisent ${w} % au lieu de 100 %.</b>`:""}</p>
+    <p class="small" style="margin:0">Chaque critère est noté sur ${G.scale} par l'évaluateur (1 = très insuffisant … ${G.scale} = excellent), puis pondéré : (note ÷ ${G.scale}) × poids. Le score final est sur 100.${w!==100?` <b style="color:var(--danger)">Les poids totalisent ${w} % au lieu de 100 %.</b>`:""}</p>
+    <div class="wgrid"><div class="field"><label for="gc-scale">Échelle de notation</label><select class="box" id="gc-scale">${[5,10].map(n=>`<option value="${n}"${G.scale===n?" selected":""}>Notes de 1 à ${n}</option>`).join("")}</select></div>
+      <div class="field"><label for="gc-ecart">Écart justifiant un 3e expert (points)</label><input class="box" type="number" min="5" max="50" id="gc-ecart" value="${G.ecart}"></div></div>
+    <div class="card" style="background:var(--bg2,#f6f7fb);box-shadow:none;display:flex;flex-direction:column;gap:10px"><label class="opt" style="margin:0"><input type="checkbox" id="gc-eq"${G.equity.on?" checked":""}><span><b>Règle d'équité entre auteurs</b> : un auteur qui soumet beaucoup de résumés n'obtient pas plus de places que les autres. Ses résumés les mieux notés sont retenus en priorité.</span></label>
+      <div class="wgrid"><div class="field"><label for="gc-eqo">Communications orales par auteur présentateur (maximum)</label><input class="box" type="number" min="1" max="10" id="gc-eqo" value="${G.equity.maxOral}"></div>
+      <div class="field"><label for="gc-eqt">Communications retenues par auteur présentateur, orales et posters (maximum)</label><input class="box" type="number" min="1" max="20" id="gc-eqt" value="${G.equity.maxTotal}"></div></div></div>
     ${G.criteria.map((c,i)=>`<div class="crit-row"><div class="field" style="flex:1"><label for="gc-l-${i}">Critère ${i+1}</label><input class="box" id="gc-l-${i}" value="${esc(c.label)}"><textarea class="box-input" id="gc-d-${i}" rows="2" style="margin-top:6px">${esc(c.desc||"")}</textarea></div>
       <div class="field" style="width:110px"><label for="gc-w-${i}">Poids (%)</label><input class="box" type="number" min="0" max="100" id="gc-w-${i}" value="${c.weight}"><button class="btn text sm" data-gcdel="${i}" style="color:var(--danger);padding-left:0">Retirer</button></div></div>`).join("")}
     <div><button class="btn ghost sm" id="gc-add">+ Ajouter un critère</button></div>
-    <div class="wgrid"><div class="field"><label for="gc-so">Seuil « orale » (score ≥)</label><input class="box" type="number" min="0" max="100" id="gc-so" value="${G.seuilOrale}"></div>
-      <div class="field"><label for="gc-sp">Seuil « poster » (score ≥)</label><input class="box" type="number" min="0" max="100" id="gc-sp" value="${G.seuilPoster}"></div></div>
+    <div><span class="q-label" style="font-size:15px">Repères indicatifs pour le classement</span>
+    <div class="table-wrap"><table><thead><tr><th>Score à partir de</th><th>Appréciation</th><th>Orientation indicative</th></tr></thead><tbody>
+    ${[...G.bands].sort((x,y)=>y.min-x.min).map((b,i)=>`<tr><td><input class="box" type="number" min="0" max="100" data-bmin="${b.k}" value="${b.min}" style="width:90px"${b.min===0?" disabled":""}></td><td><input class="box" data-blabel="${b.k}" value="${esc(b.label)}"></td><td><input class="box" data-borient="${b.k}" value="${esc(b.orient)}"></td></tr>`).join("")}</tbody></table></div></div>
     <div class="row"><button class="btn" id="gc-save">Enregistrer la grille</button><button class="btn text" id="gc-reset">Revenir à la grille par défaut</button></div></div>`; }
 function evaluator(){ try{ return localStorage.getItem("fap10_evaluator")||""; }catch(e){ return S.evWho||""; } }
 function setEvaluator(v){ S.evWho=v; try{ localStorage.setItem("fap10_evaluator",v); }catch(e){} }
 function evalDrawer(a){
-  const me=evaluator(), mine=evalsOf(a).find(e=>e.by.toLowerCase()===me.toLowerCase())||{notes:{},commentaire:"",avis:""}, cnt=submitCounts();
+  const me=evaluator(), mine=evalsOf(a).find(e=>e.by.toLowerCase()===me.toLowerCase())||{notes:{},commentaire:"",avis:""}, cnt=submitCounts(), G=EG();
+  const oral=mine.oral||[], post=mine.poster||[], sel=(id,opts,v)=>`<select class="box" id="${id}">${opts.map(([k,l])=>`<option value="${esc(k)}"${String(v||"")===String(k)?" selected":""}>${esc(l)}</option>`).join("")}</select>`;
   return `<div class="scrim" id="scrim"><aside class="drawer evdrawer" role="dialog" aria-modal="true" aria-label="Évaluer ${esc(a.ref)}">
     <div class="row"><span class="mono">${esc(a.ref)}</span>${chip(a.decision||"en_attente")}<span class="spacer"></span><button class="btn ghost sm" id="ev-prev">‹ Précédent</button><button class="btn ghost sm" id="ev-next">Suivant ›</button><button class="btn ghost sm" id="d-close">Fermer</button></div>
     <div class="evcols"><div class="card abs"><span class="section-tag">${esc(a.thematique)} · ${esc(a.type_travail)}</span><h3 style="font-size:19px;margin:6px 0">${esc(a.titre)}</h3>
@@ -947,16 +1019,29 @@ function evalDrawer(a){
       ${ABS_FIELDS.map((k,i)=>`<h4>${["Introduction","Matériel et méthodes","Résultats","Conclusion"][i]}</h4><p>${esc(a[k])}</p>`).join("")}<h4>Mots-clés</h4><p>${esc(a.motscles)}</p><p class="small mono">${totalWords(a)} mots · souhait : ${esc(a.mode)}</p></div>
     <div class="card" style="display:flex;flex-direction:column;gap:12px;align-self:start;position:sticky;top:0">
       <div class="field"><label for="ev-by">Évaluateur</label><input class="box" id="ev-by" value="${esc(me)}" placeholder="Ex. : Pr A. Benali"></div>
-      ${EG().criteria.map(c=>`<div class="crit"><div class="row" style="gap:8px"><label for="ev-n-${c.id}" style="flex:1;font-weight:500">${esc(c.label)} <span class="small">· ${c.weight} %</span></label><input class="note-in" type="number" min="0" max="10" step="0.5" id="ev-n-${c.id}" data-crit="${c.id}" value="${mine.notes[c.id]??""}" placeholder="/10"></div><div class="small">${esc(c.desc||"")}</div></div>`).join("")}
+      ${EG().criteria.map(c=>`<div class="crit"><div class="row" style="gap:8px"><label for="ev-n-${c.id}" style="flex:1;font-weight:500">${esc(c.label)} <span class="small">· ${c.weight} %</span></label><input class="note-in" type="number" min="0" max="${G.scale}" step="${G.scale===5?1:0.5}" id="ev-n-${c.id}" data-crit="${c.id}" value="${mine.notes[c.id]??""}" placeholder="/${G.scale}"></div><div class="small">${esc(c.desc||"")}</div></div>`).join("")}
       <div class="evtotal"><span>Score</span><b id="ev-total">—</b><span class="small" id="ev-sugg"></span></div>
-      <div class="field"><label for="ev-com">Appréciation (pour le comité)</label><textarea class="box-input" id="ev-com" rows="4" placeholder="Points forts, points faibles, recommandation…">${esc(mine.commentaire||"")}</textarea></div>
+      <details class="fiche"${(oral.length||post.length)?" open":""}><summary>Adéquation au format de communication</summary>
+        <p class="small" style="margin:6px 0">Appréciation distincte de la note scientifique /100, pour orienter le format.</p>
+        <div class="fmt-grid"><div><b class="small">A. Potentiel oral</b>${ORAL_ITEMS.map((t,i)=>`<label class="fmt-row"><span>${esc(t)}</span><input class="note-in" type="number" min="1" max="5" step="1" data-oral="${i}" value="${oral[i]??""}" placeholder="/5"></label>`).join("")}<label class="fmt-row"><span>Appréciation globale</span>${sel("ev-oapp",APPRECIATIONS.map(x=>[x,x||"—"]),mine.oralApp)}</label></div>
+        <div><b class="small">B. Potentiel poster</b>${POSTER_ITEMS.map((t,i)=>`<label class="fmt-row"><span>${esc(t)}</span><input class="note-in" type="number" min="1" max="5" step="1" data-poster="${i}" value="${post[i]??""}" placeholder="/5"></label>`).join("")}<label class="fmt-row"><span>Appréciation globale</span>${sel("ev-papp",APPRECIATIONS.map(x=>[x,x||"—"]),mine.posterApp)}</label></div></div></details>
+      <div class="field"><label for="ev-forts">Points forts de la proposition</label><textarea class="box-input" id="ev-forts" rows="2">${esc(mine.forts||"")}</textarea></div>
+      <div class="field"><label for="ev-faibles">Points faibles et insuffisances identifiés</label><textarea class="box-input" id="ev-faibles" rows="2">${esc(mine.faibles||"")}</textarea></div>
+      <div class="field"><label for="ev-amel">Améliorations ou corrections nécessaires</label><textarea class="box-input" id="ev-amel" rows="2">${esc(mine.ameliorations||"")}</textarea></div>
+      <div class="field"><label for="ev-dec">Avis final de l'évaluateur (décision proposée)</label>${sel("ev-dec",[["","—"],...Object.entries(DECISIONS)],mine.decision)}</div>
+      <div class="wgrid"><div class="field"><label for="ev-conf">Niveau de confiance</label>${sel("ev-conf",[["","—"],["Élevé","Élevé"],["Moyen","Moyen"],["Faible","Faible"]],mine.confiance)}</div>
+        <div class="field"><label for="ev-coi">Conflit d'intérêts</label>${sel("ev-coi",[["Aucun","Aucun conflit déclaré"],["Potentiel","Conflit potentiel identifié"]],mine.conflit||"Aucun")}</div></div>
+      <div class="field"><label for="ev-com">Précisions / commentaires complémentaires</label><textarea class="box-input" id="ev-com" rows="2">${esc(mine.commentaire||"")}</textarea></div>
       <div class="row"><button class="btn" id="ev-save">Enregistrer l'évaluation</button><span class="small" id="ev-msg"></span></div>
-      ${evalsOf(a).length?`<div><span class="q-label" style="font-size:14px">Évaluations enregistrées</span>${evalsOf(a).map(e=>`<div class="ev-other"><div class="row" style="gap:6px"><b>${esc(e.by)}</b>${e.source?`<span class="small">· ${esc(e.source)}</span>`:""}<span class="spacer"></span><b>${evalTotal(e)??"—"}</b>/100<button class="btn text sm" data-evdel="${esc(e.by)}" style="color:var(--danger)">Supprimer</button></div><div class="small mono">${EG().criteria.map(c=>esc(c.label.split(" ")[0])+" "+(e.notes[c.id]??"—")).join(" · ")}</div>${e.commentaire?`<div class="small" style="white-space:pre-wrap;margin-top:4px">${esc(e.commentaire)}</div>`:""}</div>`).join("")}<div class="small" style="margin-top:6px">Moyenne : <b>${scoreOf(a)??"—"}</b>/100 · avis suggéré : ${avisChip(suggest(a))}</div></div>`:""}
+      ${evalsOf(a).length?`<div><span class="q-label" style="font-size:14px">Évaluations enregistrées</span>${evalsOf(a).map(e=>`<div class="ev-other"><div class="row" style="gap:6px"><b>${esc(e.by)}</b>${e.source?`<span class="small">· ${esc(e.source)}</span>`:""}<span class="spacer"></span><b>${evalTotal(e)??"—"}</b>/100<button class="btn text sm" data-evdel="${esc(e.by)}" style="color:var(--danger)">Supprimer</button></div><div class="small mono">${EG().criteria.map(c=>esc(crShort(c))+" "+(e.notes[c.id]??"—")).join(" · ")}</div>
+        ${e.decision?`<div class="small" style="margin-top:4px"><b>Avis :</b> ${esc(DECISIONS[e.decision]||e.decision)}${e.confiance?` · confiance ${esc(e.confiance.toLowerCase())}`:""}${e.conflit==="Potentiel"?` · <span style="color:var(--danger)">conflit potentiel</span>`:""}</div>`:""}
+        ${e.oralApp||e.posterApp?`<div class="small">Oral : ${esc(e.oralApp||"—")} · Poster : ${esc(e.posterApp||"—")}</div>`:""}
+        ${[["Points forts",e.forts],["Points faibles",e.faibles],["Améliorations",e.ameliorations],["Commentaire",e.commentaire]].filter(x=>x[1]).map(([l,v])=>`<div class="small" style="white-space:pre-wrap;margin-top:4px"><b>${l} :</b> ${esc(v)}</div>`).join("")}</div>`).join("")}<div class="small" style="margin-top:6px">Moyenne : <b>${scoreOf(a)??"—"}</b>/100 · avis suggéré : ${avisChip((equityMap()[a.ref]||{}).adj||suggest(a))}</div>${equityNote(a)}</div>`:""}
     </div></div></aside></div>`; }
 function openEval(ref){ const a=S.data.abstracts.find(x=>x.ref===ref); if(!a) return; S.evOpen=ref; $("#layer").innerHTML=evalDrawer(a); bindEval(a); }
 function bindEval(a){
   const upd=()=>{ const e={notes:{}}; $$("[data-crit]").forEach(i=>{ if(i.value!=="") e.notes[i.dataset.crit]=+i.value; }); const t=evalTotal(e); $("#ev-total").textContent=t==null?"—":t+" / 100";
-    const g=EG(); $("#ev-sugg").innerHTML=t==null?"":avisChip(t>=g.seuilOrale?"orale":t>=g.seuilPoster?"poster":"refuse"); };
+    const b=bandOf(t); $("#ev-sugg").innerHTML=b?avisChip(b.k)+` <span class="small">${esc(b.label)}</span>`:""; };
   $$("[data-crit]").forEach(i=>i.oninput=upd); upd();
   $("#d-close").onclick=()=>{ closeDrawer(); render(); }; $("#scrim").onclick=e=>{ if(e.target.id==="scrim"){ closeDrawer(); render(); } };
   document.addEventListener("keydown",onEsc);
@@ -964,10 +1049,11 @@ function bindEval(a){
   $("#ev-prev").disabled=i<=0; $("#ev-next").disabled=i<0||i>=L.length-1;
   $("#ev-prev").onclick=()=>openEval(L[i-1].ref); $("#ev-next").onclick=()=>openEval(L[i+1].ref);
   $("#ev-save").onclick=async()=>{ const by=$("#ev-by").value.trim(); if(!by){ $("#ev-msg").textContent="Indiquez votre nom d'évaluateur."; $("#ev-by").focus(); return; }
-    const notes={}; let bad=false; $$("[data-crit]").forEach(x=>{ if(x.value==="") return; const v=+x.value; if(!(v>=0&&v<=10)) bad=true; notes[x.dataset.crit]=v; });
-    if(bad){ $("#ev-msg").textContent="Les notes vont de 0 à 10."; return; } if(!Object.keys(notes).length){ $("#ev-msg").textContent="Saisissez au moins une note."; return; }
+    const notes={}; let bad=false, mx=EG().scale; $$("[data-crit]").forEach(x=>{ if(x.value==="") return; const v=+x.value; if(!(v>=0&&v<=mx)) bad=true; notes[x.dataset.crit]=v; });
+    if(bad){ $("#ev-msg").textContent="Les notes vont de 0 à "+mx+"."; return; }
+    const arr=sel=>$$(sel).map(x=>x.value===""?null:Math.max(1,Math.min(5,+x.value))); if(!Object.keys(notes).length){ $("#ev-msg").textContent="Saisissez au moins une note."; return; }
     setEvaluator(by); $("#ev-save").disabled=true;
-    try{ const r=await API.adminEvalSave(S.token,a.ref,{by,notes,commentaire:$("#ev-com").value,source:"Comité scientifique"}); Object.assign(a,r); toast("Évaluation enregistrée : "+evalTotal({notes})+"/100.");
+    try{ const r=await API.adminEvalSave(S.token,a.ref,{by,notes,commentaire:$("#ev-com").value,source:"Comité scientifique",oral:arr("[data-oral]"),poster:arr("[data-poster]"),oralApp:$("#ev-oapp").value,posterApp:$("#ev-papp").value,forts:$("#ev-forts").value,faibles:$("#ev-faibles").value,ameliorations:$("#ev-amel").value,decision:$("#ev-dec").value,confiance:$("#ev-conf").value,conflit:$("#ev-coi").value}); Object.assign(a,r); toast("Évaluation enregistrée : "+evalTotal({notes})+"/100.");
       const L2=evFiltered(), nx=L2.find(x=>x.ref!==a.ref&&!evalsOf(x).some(e=>e.by.toLowerCase()===by.toLowerCase()));
       if(nx) openEval(nx.ref); else { closeDrawer(); render(); } }
     catch(e){ $("#ev-msg").textContent=e.message; $("#ev-save").disabled=false; } };
@@ -976,6 +1062,7 @@ function bindEval(a){
 }
 function bindEvalTab(){
   $$("[data-evtab]").forEach(b=>b.onclick=()=>{ S.evTab=b.dataset.evtab; render(); });
+  $$("[data-evband]").forEach(b=>b.onclick=()=>{ S.evTab="notes"; S.evF=b.dataset.evband; render(); });
   $$("[data-open]").forEach(b=>b.onclick=()=>openDrawer(b.dataset.open));
   const T=S.evTab||"notes";
   if(T==="notes"){
@@ -1003,12 +1090,13 @@ function bindEvalTab(){
   }
   if(T==="auteurs"){ $("#au-q").oninput=e=>{ S.auQ=e.target.value; clearTimeout(S._aut); S._aut=setTimeout(()=>{ render(); const q=$("#au-q"); q.focus(); q.setSelectionRange(q.value.length,q.value.length); },250); }; }
   if(T==="grille"){
-    const read=()=>EG().criteria.map((c,i)=>({id:c.id,label:$("#gc-l-"+i).value.trim()||c.label,desc:$("#gc-d-"+i).value.trim(),weight:Math.max(0,+$("#gc-w-"+i).value||0)}));
+    const read=()=>EG().criteria.map((c,i)=>({id:c.id,short:c.short,label:$("#gc-l-"+i).value.trim()||c.label,desc:$("#gc-d-"+i).value.trim(),weight:Math.max(0,+$("#gc-w-"+i).value||0)}));
+    const readBands=()=>EG().bands.map(b=>({k:b.k,min:b.min===0?0:Math.max(0,Math.min(100,+($(`[data-bmin="${b.k}"]`)||{}).value||0)),label:($(`[data-blabel="${b.k}"]`)||{}).value||b.label,orient:($(`[data-borient="${b.k}"]`)||{}).value||b.orient}));
     $("#gc-add").onclick=()=>{ CFG.evalGrid.criteria=read(); CFG.evalGrid.criteria.push({id:"c"+Date.now().toString(36),label:"Nouveau critère",weight:0,desc:""}); render(); };
     $$("[data-gcdel]").forEach(b=>b.onclick=()=>{ const C=read(); if(C.length<=1){ toast("La grille doit garder au moins un critère."); return; } C.splice(+b.dataset.gcdel,1); CFG.evalGrid.criteria=C; render(); });
-    $("#gc-save").onclick=async()=>{ const C=read(), w=C.reduce((t,c)=>t+c.weight,0), so=+$("#gc-so").value, sp=+$("#gc-sp").value;
-      if(w!==100){ toast("Les poids doivent totaliser 100 % (actuellement "+w+" %)."); return; } if(!(sp<=so)){ toast("Le seuil poster doit être inférieur ou égal au seuil orale."); return; }
-      CFG.evalGrid={criteria:C,seuilOrale:so,seuilPoster:sp}; await saveCfg("Grille d'évaluation enregistrée. Les scores sont recalculés."); render(); };
+    $("#gc-save").onclick=async()=>{ const C=read(), w=C.reduce((t,c)=>t+c.weight,0);
+      if(w!==100){ toast("Les poids doivent totaliser 100 % (actuellement "+w+" %)."); return; }
+      CFG.evalGrid={scale:+$("#gc-scale").value||5,criteria:C,bands:readBands(),ecart:Math.max(5,+$("#gc-ecart").value||15),equity:{on:$("#gc-eq").checked,maxOral:Math.max(1,+$("#gc-eqo").value||1),maxTotal:Math.max(1,+$("#gc-eqt").value||2)}}; await saveCfg("Grille d'évaluation enregistrée. Les scores sont recalculés."); render(); };
     $("#gc-reset").onclick=()=>{ CFG.evalGrid=JSON.parse(JSON.stringify(EVAL_DEFAULT)); render(); toast("Grille par défaut chargée : cliquez sur Enregistrer pour la conserver."); };
   }
 }
@@ -1018,7 +1106,7 @@ function openWho(){ $("#layer").innerHTML=`<div class="scrim" id="scrim" style="
 async function importEvalFile(f){
   let j; try{ j=JSON.parse(await f.text()); }catch(e){ throw new Error("Fichier illisible : il doit s'agir du fichier JSON d'évaluation."); }
   const evs=Array.isArray(j)?j:(j.evaluations||[]);
-  if(j.grid&&Array.isArray(j.grid.criteria)&&j.grid.criteria.length){ CFG.evalGrid={...EVAL_DEFAULT,...j.grid}; }
+  if(j.grid&&Array.isArray(j.grid.criteria)&&j.grid.criteria.length){ CFG.evalGrid=JSON.parse(JSON.stringify({...EVAL_DEFAULT,...j.grid})); }
   let msg=[];
   if(evs.length){ const r=await API.adminEvalImport(S.token,evs); r.updated.forEach(u=>Object.assign(S.data.abstracts.find(x=>x.ref===u.ref)||{},u)); msg.push(r.updated.length+" évaluation(s) importée(s)"+(r.missing.length?" · références introuvables : "+r.missing.slice(0,8).join(", "):"")); }
   if(Array.isArray(j.sessions)&&j.sessions.length){ CFG.sessions=j.sessions.map((s,k)=>({id:s.id||"SE"+String(k+1).padStart(2,"0"),name:String(s.name||"Session "+(k+1)).slice(0,200),theme:s.theme||"",refs:(s.refs||[]).map(String),note:s.note||"",coh:s.coh??null})); msg.push(CFG.sessions.length+" session(s) proposée(s)"); }
@@ -1028,9 +1116,10 @@ function csvDownload(name,rows){ const cell=v=>'"'+String(v??"").replace(/"/g,'"
   const u=URL.createObjectURL(blob), l=document.createElement("a"); l.href=u; l.download=name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); }
 function exportEvalCSV(){ const C=EG().criteria, cnt=submitCounts(); let rank=0;
   const L=[...S.data.abstracts].sort((x,y)=>(scoreOf(y)??-1)-(scoreOf(x)??-1));
-  csvDownload("evaluation-resumes-fap-"+new Date().toISOString().slice(0,10)+".csv",[["Rang","Référence","Titre","Thématique","Auteur correspondant","Nb de soumissions de l'auteur","Établissement",...C.map(c=>c.label+" (/10)"),"Score /100","Nb d'évaluations","Évaluateurs","Avis suggéré","Décision actuelle","Appréciations"]]
+  csvDownload("evaluation-resumes-fap-"+new Date().toISOString().slice(0,10)+".csv",[["Rang","Référence","Titre","Thématique","Auteur correspondant","Nb de soumissions de l'auteur","Établissement",...C.map(c=>c.label+" (/"+EG().scale+")"),"Score /100","Appréciation","Orientation indicative","Nb d'évaluations","Évaluateurs","Écart entre évaluateurs","Avis final proposé","Confiance","Potentiel oral","Potentiel poster","Points forts","Points faibles","Améliorations","Commentaires","Décision actuelle"]]
     .concat(L.map(a=>{ const E=evalsOf(a), s=scoreOf(a); const m=id=>{ const v=E.map(e=>e.notes[id]).filter(x=>x!=null); return v.length?Math.round(v.reduce((t,x)=>t+ +x,0)/v.length*10)/10:""; };
-      return [s!=null?++rank:"",a.ref,a.titre,a.thematique,a.prenom+" "+a.nom,cnt[authorKey(a)]||1,a.etablissement,...C.map(c=>m(c.id)),s??"",E.length,E.map(e=>e.by).join(", "),suggest(a)?AVIS[suggest(a)].l:"",(STATUS[a.decision]||STATUS.en_attente).label,E.map(e=>e.commentaire?e.by+" : "+e.commentaire:"").filter(Boolean).join(" | ")]; })));
+      const b=bandOf(s), J=(f,lab)=>E.map(e=>{ const v=typeof f==="function"?f(e):e[f]; return v?(E.length>1?e.by+" : ":"")+v:""; }).filter(Boolean).join(" | ");
+      return [s!=null?++rank:"",a.ref,a.titre,a.thematique,a.prenom+" "+a.nom,cnt[authorKey(a)]||1,a.etablissement,...C.map(c=>m(c.id)),s??"",b?b.label:"",b?b.orient:"",E.length,E.map(e=>e.by).join(", "),E.length>1?spread(a):"",J(e=>DECISIONS[e.decision]||e.decision),J("confiance"),J("oralApp"),J("posterApp"),J("forts"),J("faibles"),J("ameliorations"),J("commentaire"),(STATUS[a.decision]||STATUS.en_attente).label]; })));
   toast("Évaluation exportée."); }
 function exportSessionsCSV(){ const list=S.sesDraft||CFG.sessions||[], byRef={}, cnt=submitCounts(); S.data.abstracts.forEach(a=>byRef[a.ref]=a);
   const rows=[["Session","Nom de la session","Thématique","Ordre","Référence","Titre","Orateur","Nb de soumissions de l'orateur","Établissement","Score /100","Décision"]];
@@ -1144,8 +1233,10 @@ function drawerHTML(a){
       <dt>Statut</dt><dd>${esc(a.statut_pro)}</dd><dt>Établissement</dt><dd>${esc(a.etablissement)}</dd><dt>Wilaya</dt><dd>${esc(a.wilaya)}</dd><dt>Souhait</dt><dd>${esc(a.mode)}</dd>
       <dt>Conflits d'intérêts</dt><dd>${esc(a.conflits)}</dd><dt>Reçu le</dt><dd>${esc(fmtDate(a.date))}</dd>${a.modifie?`<dt>Modifié le</dt><dd>${esc(fmtDate(a.modifie))}</dd>`:""}${a.date_decision?`<dt>Dernière décision</dt><dd>${esc(fmtDate(a.date_decision))}${a.notifie?" · auteur notifié":""}</dd>`:""}</dl></div>
     ${a.bourse==="Oui"?drawerBourse(a):""}
-    <div class="card row" style="gap:10px"><span class="q-label" style="font-size:15px;margin:0">Évaluation scientifique</span>${scoreOf(a)!=null?`<b class="rank">${scoreOf(a)}</b><span class="small">/100 · ${evalsOf(a).length} évaluation(s) · avis suggéré</span>${avisChip(suggest(a))}`:`<span class="small">non évalué</span>`}<span class="spacer"></span><button class="btn ghost sm" id="d-eval">Évaluer</button></div>
+    <div class="card row" style="gap:10px"><span class="q-label" style="font-size:15px;margin:0">Évaluation scientifique</span>${scoreOf(a)!=null?`<b class="rank">${scoreOf(a)}</b><span class="small">/100 · ${evalsOf(a).length} évaluation(s) · avis suggéré</span>${avisChip((equityMap()[a.ref]||{}).adj||suggest(a))}${equityNote(a)}`:`<span class="small">non évalué</span>`}<span class="spacer"></span><button class="btn ghost sm" id="d-eval">Évaluer</button></div>
     <div class="card"><span class="q-label">Statut de la soumission</span>
+      ${(()=>{ const Q=EG().equity; if(!Q.on) return ""; const k=authorKey(a), o=S.data.abstracts.filter(x=>x.ref!==a.ref&&authorKey(x)===k&&RETAINED.has(x.decision)), nO=o.filter(x=>x.decision==="orale").length;
+        return o.length?`<div class="notice${o.length>=Q.maxTotal||nO>=Q.maxOral?" warn":""}" style="margin-top:8px">⚖ Cet auteur a déjà ${o.length} autre(s) résumé(s) retenu(s), dont ${nO} à l'oral (${o.map(x=>esc(x.ref)).join(", ")}). Règle d'équité : ${Q.maxOral} oral et ${Q.maxTotal} communications retenues au maximum par auteur.</div>`:""; })()}
       <div class="decide" style="margin-top:8px">${Object.keys(STATUS).map(k=>`<button class="dbtn s-${k}" data-dec="${k}" aria-pressed="${d===k}">${esc(STATUS[k].short==="Orale"?"Accepté – Orale":STATUS[k].short==="Poster"?"Accepté – Poster":STATUS[k].short)}</button>`).join("")}</div>
       <label class="q-label" for="d-com" style="margin-top:16px;font-size:14px">Message à l'auteur <span class="small">(inséré dans l'e-mail via {{commentaire}})</span></label>
       <textarea class="box-input" id="d-com" rows="3" placeholder="Consignes, motif, modifications demandées…">${esc(a.commentaire)}</textarea>
