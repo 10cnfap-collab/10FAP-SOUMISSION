@@ -307,6 +307,58 @@ async function adminBourseSave(ctx, token, updates) {
   }
   return out;
 }
+/* ---------------- Évaluation scientifique ---------------- */
+function cleanEval(ev) {
+  ev = ev || {};
+  const by = clean(ev.by, 80);
+  if (!by) fail("Indiquez le nom de l'évaluateur.");
+  const notes = {};
+  const src = ev.notes && typeof ev.notes === 'object' ? ev.notes : {};
+  Object.keys(src).slice(0, 20).forEach(k => {
+    const id = String(k).replace(/[^a-z0-9_-]/gi, '').slice(0, 30); if (!id) return;
+    const v = String(src[k] == null ? '' : src[k]).trim(); if (v === '') return;
+    const n = Number(v); if (!(n >= 0 && n <= 10)) fail('Les notes vont de 0 à 10.');
+    notes[id] = Math.round(n * 2) / 2;
+  });
+  if (!Object.keys(notes).length) fail('Saisissez au moins une note.');
+  const avis = ['', 'orale', 'poster', 'revision', 'refuse'].includes(ev.avis) ? ev.avis : '';
+  return { by, notes, avis, commentaire: clean(ev.commentaire, 3000), source: clean(ev.source, 40), at: nowIso() };
+}
+function upsertEval(a, e) {
+  const L = Array.isArray(a.evals) ? a.evals.filter(x => String(x.by).toLowerCase() !== e.by.toLowerCase()) : [];
+  L.push(e); a.evals = L.slice(-20);
+}
+async function adminEvalSave(ctx, token, ref, ev) {
+  auth(token);
+  const a = await hGet(K.abs, ref);
+  if (!a) fail('Résumé introuvable : ' + ref);
+  upsertEval(a, cleanEval(ev));
+  await hSet(K.abs, ref, a);
+  return a;
+}
+async function adminEvalDelete(ctx, token, ref, by) {
+  auth(token);
+  const a = await hGet(K.abs, ref);
+  if (!a) fail('Résumé introuvable : ' + ref);
+  a.evals = (a.evals || []).filter(x => String(x.by).toLowerCase() !== String(by || '').toLowerCase());
+  await hSet(K.abs, ref, a);
+  return a;
+}
+async function adminEvalImport(ctx, token, list) {
+  auth(token);
+  if (!Array.isArray(list) || !list.length) fail('Aucune évaluation dans le fichier.');
+  if (list.length > 2000) fail('Fichier trop volumineux (2000 évaluations au maximum).');
+  const out = [], missing = [];
+  for (const ev of list) {
+    const ref = String(ev && ev.ref || '').trim().toUpperCase();
+    const a = ref && await hGet(K.abs, ref);
+    if (!a) { missing.push(ref || '?'); continue; }
+    upsertEval(a, cleanEval(ev));
+    await hSet(K.abs, ref, a);
+    out.push(a);
+  }
+  return { updated: out, missing };
+}
 async function adminDeleteAbstract(ctx, token, ref) {
   auth(token);
   const a = await hGet(K.abs, ref);
@@ -351,7 +403,8 @@ async function adminReply(ctx, token, id, text) {
 }
 
 const ACTIONS = { getPublicConfig, submitAbstract, getStatus, sendContact, adminLogin, adminData,
-  adminSaveSettings, adminDecide, adminSendMail, adminMarkRead, adminReply, adminTestMail, adminUpdateAbstract, adminDeleteAbstract, adminBourseSave };
+  adminSaveSettings, adminDecide, adminSendMail, adminMarkRead, adminReply, adminTestMail, adminUpdateAbstract, adminDeleteAbstract, adminBourseSave,
+  adminEvalSave, adminEvalDelete, adminEvalImport };
 
 /* ---------------- Handler Vercel ---------------- */
 module.exports = async (req, res) => {
