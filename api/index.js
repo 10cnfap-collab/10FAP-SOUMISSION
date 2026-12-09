@@ -322,7 +322,14 @@ function cleanEval(ev) {
   });
   if (!Object.keys(notes).length) fail('Saisissez au moins une note.');
   const avis = ['', 'orale', 'poster', 'revision', 'refuse'].includes(ev.avis) ? ev.avis : '';
-  return { by, notes, avis, commentaire: clean(ev.commentaire, 3000), source: clean(ev.source, 40), at: nowIso() };
+  const four = x => Array.isArray(x) ? x.slice(0, 4).map(v => (v === null || v === '' || v === undefined) ? null : Math.max(1, Math.min(5, Math.round(Number(v) || 0)))) : [];
+  const pick = (v, list) => list.includes(v) ? v : '';
+  const APP = ['Très favorable', 'Favorable', 'Peu favorable'];
+  return { by, notes, avis, commentaire: clean(ev.commentaire, 3000), source: clean(ev.source, 40), at: nowIso(),
+    oral: four(ev.oral), poster: four(ev.poster), oralApp: pick(ev.oralApp, APP), posterApp: pick(ev.posterApp, APP),
+    forts: clean(ev.forts, 2000), faibles: clean(ev.faibles, 2000), ameliorations: clean(ev.ameliorations, 2000),
+    decision: pick(ev.decision, ['orale', 'poster', 'reserve', 'attente', 'refus', 'reorientation']),
+    confiance: pick(ev.confiance, ['Élevé', 'Moyen', 'Faible']), conflit: pick(ev.conflit, ['Aucun', 'Potentiel']) || 'Aucun' };
 }
 function upsertEval(a, e) {
   const L = Array.isArray(a.evals) ? a.evals.filter(x => String(x.by).toLowerCase() !== e.by.toLowerCase()) : [];
