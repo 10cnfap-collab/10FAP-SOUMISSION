@@ -259,6 +259,26 @@ td.cb input,th.cb input{accent-color:var(--accent);width:17px;height:17px}
 @media (max-width:640px){.bscore{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .bscore div{background:var(--ground);border-radius:8px;padding:10px;font-size:12.5px;color:var(--muted)}
 .bscore b{display:block;font-family:var(--f-display);font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+.ncount{font-size:12px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.ncount.multi{color:var(--accent)}
+.subtabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:4px 0 2px}
+.subtabs button{border:0;background:none;padding:10px 12px;font-weight:500;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
+.subtabs button[aria-current="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.evdrawer{width:min(1180px,100%)}
+.evcols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:12px}
+@media (max-width:860px){.evcols{grid-template-columns:1fr}}
+.crit{display:flex;flex-direction:column;gap:3px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.evtotal{display:flex;align-items:center;gap:10px;background:var(--accent-soft);border-radius:8px;padding:10px 14px}
+.evtotal b{font-family:var(--f-display);font-size:22px;font-variant-numeric:tabular-nums}
+.ev-other{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:6px}
+.ses-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px}
+.ses{display:flex;flex-direction:column;gap:8px}
+.evtable td:nth-child(3){min-width:260px}
+.ses .row .small:last-child{white-space:nowrap}
+.ses-name{font-weight:600;font-size:15px;width:100%}
+.ses-item{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;border-top:1px solid var(--line);padding-top:8px}
+.crit-row{display:flex;gap:12px;align-items:flex-start;border-top:1px solid var(--line);padding-top:12px}
+.chip.s-refuse,.chip.s-orale,.chip.s-poster,.chip.s-revision{}
 .note-in{width:68px;border:1px solid var(--line);border-radius:6px;padding:5px 6px;background:var(--card);font-variant-numeric:tabular-nums}
 .rank{font-family:var(--f-display);font-weight:600;font-size:18px;font-variant-numeric:tabular-nums}
 tr.prop td:first-child{box-shadow:inset 4px 0 0 var(--ok)}
@@ -353,7 +373,9 @@ const DEFAULT_CFG = {
   signature:"Le Comité scientifique",
   themes:["Pharmacie clinique et hospitalière","Officine et soins pharmaceutiques","Industrie pharmaceutique et biotechnologies","Réglementation, économie de la santé et accès au médicament","Biologie clinique et toxicologie","Pharmacologie, pharmacovigilance et bon usage du médicament","Sciences pharmaceutiques (galénique, chimie, pharmacognosie)","Santé publique, prévention et éducation thérapeutique","Dermopharmacie et cosmétologie","Santé numérique et intelligence artificielle"],
   templates:DEFAULT_TEMPLATES,
-  bourse:BOURSE_DEFAULT
+  bourse:BOURSE_DEFAULT,
+  evalGrid:null,
+  sessions:[]
 };
 const WILAYAS = ["Adrar","Chlef","Laghouat","Oum El Bouaghi","Batna","Béjaïa","Biskra","Béchar","Blida","Bouira","Tamanrasset","Tébessa","Tlemcen","Tiaret","Tizi Ouzou","Alger","Djelfa","Jijel","Sétif","Saïda","Skikda","Sidi Bel Abbès","Annaba","Guelma","Constantine","Médéa","Mostaganem","M'Sila","Mascara","Ouargla","Oran","El Bayadh","Illizi","Bordj Bou Arréridj","Boumerdès","El Tarf","Tindouf","Tissemsilt","El Oued","Khenchela","Souk Ahras","Tipaza","Mila","Aïn Defla","Naâma","Aïn Témouchent","Ghardaïa","Relizane","Timimoun","Bordj Badji Mokhtar","Ouled Djellal","Béni Abbès","In Salah","In Guezzam","Touggourt","Djanet","El M'Ghair","El Meniaa"].map((w,i)=>String(i+1).padStart(2,"0")+" – "+w).concat(["Hors Algérie"]);
 const STATUTS_PRO = ["Pharmacien d'officine","Pharmacien hospitalier","Pharmacien de l'industrie","Pharmacien biologiste","Hospitalo-universitaire","Résident en sciences pharmaceutiques","Étudiant(e) en pharmacie"];
@@ -403,7 +425,7 @@ function gas(fn,...a){ return new Promise((res,rej)=>{ google.script.run.withSuc
 const mem={};
 const store={ get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):(k in mem?mem[k]:d); }catch(e){ return k in mem?mem[k]:d; } },
   set(k,v){ mem[k]=v; try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
-const LK={abs:"fap10v3_abs",msg:"fap10v3_msg",cfg:"fap10v3_cfg",log:"fap10v3_log"};
+const LK={abs:"fap10v4_abs",msg:"fap10v4_msg",cfg:"fap10v4_cfg",log:"fap10v4_log"};
 const pad=n=>String(n).padStart(4,"0");
 
 function seedDemo(){
@@ -425,6 +447,10 @@ function seedDemo(){
       motscles:"exemple, démonstration, plateforme",conflits:"Aucun conflit d'intérêts",engagements:"Tous acceptés",decision:dec,commentaire:"",note_interne:"",date_decision:dec==="en_attente"?"":new Date(now-day*432e5).toISOString(),notifie:dec==="en_attente"?"":"oui"});
   }
   A.sort((a,b)=>a.date.localeCompare(b.date)).forEach((a,i)=>a.ref="FAP10-"+pad(i+1));
+  [3,11,19].forEach(i=>{ A[i].prenom="Amina"; A[i].email="amina.exemple@demo.dz"; }); A[5].auteurs="Exemple A.¹, Démo B.², Amina EXEMPLE¹"; A[8].auteurs="Démo B.¹, Test C.²";
+  const ids=["originalite","methodologie","resultats","conclusion","redaction"];
+  A.forEach((a,i)=>{ if(i%3===2) return; const base=4+rnd()*5; a.evals=["Pr Exemple A.","Dr Démo B."].slice(0,i%2?1:2).map(by=>({by,source:"Comité scientifique (démo)",commentaire:"Appréciation d'exemple.",at:new Date().toISOString(),
+    notes:Object.fromEntries(ids.map(k=>[k,Math.max(0,Math.min(10,Math.round((base+rnd()*3-1.5)*2)/2))]))})); });
   store.set(LK.abs,A);
   const d=n=>new Date(now-n*36e5).toISOString();
   store.set(LK.msg,[
@@ -446,6 +472,12 @@ const LocalAPI={
   async adminSendMail(t,refs,subject,body,modele,mark){ if(mark==="bourse"){ const L=store.get(LK.abs,[]); L.forEach(a=>{ if(refs.includes(a.ref)) a.bourse_notifie=new Date().toISOString(); }); store.set(LK.abs,L); } const log=store.get(LK.log,[]); log.push({date:new Date().toISOString(),modele,objet:subject,nb:refs.length,refs:refs.join(", ")}); store.set(LK.log,log); return {sent:refs.length,failed:[],quota:null}; },
   async adminUpdateAbstract(t,ref,o){ const L=store.get(LK.abs,[]); const a=L.find(x=>x.ref===ref); Object.assign(a,o,{modifie:new Date().toISOString()}); store.set(LK.abs,L); return a; },
   async adminBourseSave(t,updates){ const L=store.get(LK.abs,[]); const out=[]; (updates||[]).forEach(u=>{ const a=L.find(x=>x.ref===u.ref); if(!a) return; ["bourse_note","bourse_statut","bourse_orig"].forEach(k=>{ if(k in u) a[k]=String(u[k]??""); }); out.push(a); }); store.set(LK.abs,L); return out; },
+  async adminEvalSave(t,ref,ev){ const L=store.get(LK.abs,[]); const a=L.find(x=>x.ref===ref); const e={by:String(ev.by||"").trim(),notes:ev.notes||{},commentaire:ev.commentaire||"",source:ev.source||"",avis:ev.avis||"",at:new Date().toISOString()};
+    if(!e.by) throw new Error("Indiquez le nom de l'évaluateur."); a.evals=(a.evals||[]).filter(x=>x.by.toLowerCase()!==e.by.toLowerCase()).concat([e]); store.set(LK.abs,L); return a; },
+  async adminEvalDelete(t,ref,by){ const L=store.get(LK.abs,[]); const a=L.find(x=>x.ref===ref); a.evals=(a.evals||[]).filter(x=>x.by.toLowerCase()!==String(by).toLowerCase()); store.set(LK.abs,L); return a; },
+  async adminEvalImport(t,list){ const L=store.get(LK.abs,[]); const out=[],missing=[]; (list||[]).forEach(ev=>{ const a=L.find(x=>x.ref===String(ev.ref||"").toUpperCase()); if(!a){ missing.push(ev.ref); return; }
+    const e={by:String(ev.by||"Comité").trim(),notes:ev.notes||{},commentaire:ev.commentaire||"",source:ev.source||"",avis:ev.avis||"",at:new Date().toISOString()}; a.evals=(a.evals||[]).filter(x=>x.by.toLowerCase()!==e.by.toLowerCase()).concat([e]); out.push(a); });
+    store.set(LK.abs,L); return {updated:out,missing}; },
   async adminDeleteAbstract(t,ref){ store.set(LK.abs,store.get(LK.abs,[]).filter(x=>x.ref!==ref)); return {ok:true,ref}; },
   async adminTestMail(){ return {ok:true,info:{}}; },
   async adminMarkRead(t,id){ const L=store.get(LK.msg,[]); const m=L.find(x=>x.id===id); if(m){m.lu="oui";store.set(LK.msg,L);} return true; },
@@ -469,7 +501,9 @@ if(!LIVE){ seedDemo(); $("#demoPill").hidden=false; }
 let CFG=JSON.parse(JSON.stringify(DEFAULT_CFG));
 function mergeCfg(saved){ if(!saved) return; const t=saved.templates&&saved.templates.length?saved.templates.slice():JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
   DEFAULT_TEMPLATES.forEach(d=>{ if(!t.some(x=>x.id===d.id)) t.push(JSON.parse(JSON.stringify(d))); });
-  const b=saved.bourse||{}; CFG={...DEFAULT_CFG,...saved,templates:t,bourse:{...BOURSE_DEFAULT,...b,weights:{...BOURSE_DEFAULT.weights,...(b.weights||{})}}}; }
+  const b=saved.bourse||{}; CFG={...DEFAULT_CFG,...saved,templates:t,bourse:{...BOURSE_DEFAULT,...b,weights:{...BOURSE_DEFAULT.weights,...(b.weights||{})}}};
+  CFG.evalGrid=saved.evalGrid&&Array.isArray(saved.evalGrid.criteria)&&saved.evalGrid.criteria.length?{...EVAL_DEFAULT,...saved.evalGrid}:JSON.parse(JSON.stringify(EVAL_DEFAULT));
+  CFG.sessions=Array.isArray(saved.sessions)?saved.sessions:[]; }
 const S={view:"soumettre",step:0,form:{},errors:{},submitted:null,sending:false,token:null,data:null,atab:"dash",
   filter:"all",q:"",theme:"",sel:new Set(),openMsg:null,tplId:"ack",comp:null};
 try{ const d=JSON.parse(sessionStorage.getItem("fap10_draft")||"null"); if(d) S.form=d; }catch(e){}
@@ -576,7 +610,7 @@ function viewContact(){ const c=S.contact||{}; return `<div class="wrap">${banne
 function viewLogin(){ return `<div class="wrap" style="max-width:460px"><div class="card head" style="text-align:center"><span class="mark" style="width:64px;height:64px;display:block;margin:0 auto 12px"></span><h2>Espace comité scientifique</h2><p>Accès réservé aux membres du comité d'organisation.</p>
   ${LIVE?"":`<div class="notice warn" style="margin-top:10px">Mode démo : mot de passe <b class="mono">fap2026</b></div>`}</div>
   <div class="card q"><label class="q-label" for="a-pw">Mot de passe</label><input class="line-input" id="a-pw" type="password" autocomplete="current-password"></div><div id="a-err"></div><div class="foot"><button class="btn" id="a-go">Se connecter</button></div></div>`; }
-const ATABS=[["dash","Tableau de bord"],["resumes","Résumés"],["bourse","Bourse FAP"],["com","Communication"],["tpl","Modèles d'e-mails"],["msg","Messagerie"],["cfg","Paramètres"]];
+const ATABS=[["dash","Tableau de bord"],["resumes","Résumés"],["eval","Évaluation"],["bourse","Bourse FAP"],["com","Communication"],["tpl","Modèles d'e-mails"],["msg","Messagerie"],["cfg","Paramètres"]];
 function counts(){ const c={all:0,en_attente:0,revision:0,orale:0,poster:0,refuse:0}; S.data.abstracts.forEach(a=>{c.all++;c[a.decision||"en_attente"]++;}); c.unread=S.data.messages.filter(m=>!m.lu).length; return c; }
 function viewAdmin(){
   const c=counts(),open=isOpen(CFG);
@@ -585,7 +619,7 @@ function viewAdmin(){
     <button class="btn ghost sm" id="a-refresh">Actualiser</button><button class="btn ghost sm" id="a-csv">Exporter (Excel)</button><button class="btn text sm" id="a-out">Déconnexion</button></div>
   ${S.data.mailReady===false?`<div class="notice warn"><b>Envoi d'e-mails non configuré.</b> Les décisions sont enregistrées mais aucun e-mail ne part. Ajoutez les variables SMTP (ou RESEND_API_KEY) dans Vercel › Settings › Environment Variables, puis redéployez.</div>`:""}
   <nav class="tabs atabs">${ATABS.map(([k,l])=>`<button class="tab" data-atab="${k}" aria-current="${S.atab===k}">${l}${k==="msg"&&c.unread?` (${c.unread})`:""}</button>`).join("")}</nav>
-  ${({dash:adminDash,resumes:adminList,bourse:adminBourse,com:adminCom,tpl:adminTpl,msg:adminMessages,cfg:adminCfg})[S.atab]()}</div>`;
+  ${({dash:adminDash,resumes:adminList,eval:adminEval,bourse:adminBourse,com:adminCom,tpl:adminTpl,msg:adminMessages,cfg:adminCfg})[S.atab]()}</div>`;
 }
 
 /* ---- Dashboard ---- */
@@ -727,7 +761,7 @@ function adminBourse(){
      <div class="row" style="margin-top:10px"><button class="btn sm" id="b-apply-ok">Oui, appliquer</button><button class="btn ghost sm" id="b-apply-no">Annuler</button></div></div>`:""}
    <div class="table-wrap"><table><thead><tr><th>Rang</th><th>Candidat</th><th>Âge · fonction</th><th>Région</th>${FACTORS.map(([k,l])=>`<th title="Poids ${B.weights[k]} %">${l==="Comité scientifique"?"Comité /10":l}</th>`).join("")}<th>Total /100</th><th>Bourse</th></tr></thead><tbody>
    ${rows.length?rows.map(x=>{ const a=x.a; return `<tr class="${x.proposed?"prop":""}"><td><span class="rank">${x.rank}</span>${x.proposed?`<div class="small" style="color:var(--ok)">proposé</div>`:x.waitlist?`<div class="small" style="color:var(--wait)">attente</div>`:""}</td>
-     <td><button class="btn text sm" data-open="${esc(a.ref)}" style="padding:0;text-align:left">${esc(a.prenom+" "+a.nom)}</button><div class="small"><span class="mono">${esc(a.ref)}</span> ${chip(a.decision||"en_attente")}</div><div class="row" style="gap:6px;margin-top:4px"><span class="small">${esc(a.tel)}</span>${waBadge(a)}</div></td>
+     <td><button class="btn text sm" data-open="${esc(a.ref)}" style="padding:0;text-align:left">${nameN(a)}</button><div class="small"><span class="mono">${esc(a.ref)}</span> ${chip(a.decision||"en_attente")}</div><div class="row" style="gap:6px;margin-top:4px"><span class="small">${esc(a.tel)}</span>${waBadge(a)}</div></td>
      <td>${a.age?esc(a.age)+" ans":"—"}<div class="small">${esc(a.statut_pro)}</div></td><td>${esc(x.r)}<div class="small">${esc(a.wilaya)}</div></td>
      <td class="mono">${x.sc.originalite}</td><td class="mono">${x.sc.geo}</td><td class="mono">${x.sc.age}</td><td class="mono">${x.sc.fonction}</td>
      <td><input class="note-in" type="number" min="0" max="10" step="0.5" data-note="${esc(a.ref)}" value="${x.sc.comite??""}" placeholder="—" aria-label="Note du comité pour ${esc(a.ref)}"></td>
@@ -750,16 +784,258 @@ function bourseGrid(){ const B=CFG.bourse;
 function filtered(){ const q=S.q.trim().toLowerCase(); return S.data.abstracts.filter(a=>(S.filter==="all"||(a.decision||"en_attente")===S.filter)&&(!S.theme||a.thematique===S.theme)&&
   (!q||[a.ref,a.titre,a.nom,a.prenom,a.email,a.etablissement,a.auteurs].join(" ").toLowerCase().includes(q))).sort((x,y)=>String(y.date).localeCompare(String(x.date))); }
 function adminList(){
-  const L=filtered(),c=counts(); const allSel=L.length&&L.every(a=>S.sel.has(a.ref));
+  const L=filtered(),c=counts(),CNT=submitCounts(); const allSel=L.length&&L.every(a=>S.sel.has(a.ref));
   return `<div class="fchips">${[["all","Tous"],...Object.keys(STATUS).map(k=>[k,STATUS[k].short])].map(([k,l])=>`<button class="fchip" data-filter="${k}" aria-pressed="${S.filter===k}">${l} · ${c[k]}</button>`).join("")}</div>
   <div class="toolbar"><input class="search" id="a-q" type="search" placeholder="Rechercher : référence, titre, auteur, établissement…" value="${esc(S.q)}">
     <select class="box" id="a-theme"><option value="">Toutes les thématiques</option>${CFG.themes.map(t=>`<option${t===S.theme?" selected":""}>${esc(t)}</option>`).join("")}</select></div>
   <div class="table-wrap"><table><thead><tr><th class="cb"><input type="checkbox" id="sel-all" aria-label="Tout sélectionner"${allSel?" checked":""}></th><th>Réf.</th><th>Titre</th><th>Auteur correspondant</th><th>Souhait</th><th>Statut</th><th>Reçu le</th></tr></thead><tbody>
   ${L.length?L.map(a=>`<tr class="clk" data-ref="${esc(a.ref)}" tabindex="0"><td class="cb"><input type="checkbox" data-sel="${esc(a.ref)}" aria-label="Sélectionner ${esc(a.ref)}"${S.sel.has(a.ref)?" checked":""}></td><td class="mono">${esc(a.ref)}</td><td><div class="t-title">${esc(a.titre)}</div><div class="small">${esc(a.thematique)}</div></td>
-    <td>${esc(a.prenom+" "+a.nom)}<div class="small">${esc(a.etablissement)}</div><div class="row" style="gap:6px;margin-top:4px">${waBadge(a)}${a.bourse==="Oui"?`<span class="wa" style="color:var(--accent);background:var(--accent-soft)">Bourse</span>`:""}</div></td><td class="small">${esc(a.mode)}</td><td>${chip(a.decision||"en_attente")}${a.notifie?`<div class="small" style="margin-top:4px">✉ notifié</div>`:""}</td><td class="small mono">${esc(fmtDate(a.date))}</td></tr>`).join("")
+    <td>${nameN(a,CNT)}<div class="small">${esc(a.etablissement)}</div><div class="row" style="gap:6px;margin-top:4px">${waBadge(a)}${a.bourse==="Oui"?`<span class="wa" style="color:var(--accent);background:var(--accent-soft)">Bourse</span>`:""}</div></td><td class="small">${esc(a.mode)}</td><td>${chip(a.decision||"en_attente")}${a.notifie?`<div class="small" style="margin-top:4px">✉ notifié</div>`:""}</td><td class="small mono">${esc(fmtDate(a.date))}</td></tr>`).join("")
     :`<tr><td colspan="7" class="empty">${S.data.abstracts.length?"Aucun résumé ne correspond à ces filtres.":"Aucun résumé reçu pour l'instant. Les soumissions apparaîtront ici dès leur envoi."}</td></tr>`}</tbody></table></div>
   ${S.sel.size?`<div class="selbar"><b>${S.sel.size} sélectionné${S.sel.size>1?"s":""}</b><span class="spacer"></span><button class="btn sm" id="sel-mail">Envoyer un e-mail</button><button class="btn sm" id="sel-clear">Désélectionner</button></div>`:""}`;
 }
+
+/* ================== ÉVALUATION SCIENTIFIQUE ================== */
+const EVAL_DEFAULT={
+  criteria:[
+    {id:"originalite",label:"Originalité et intérêt scientifique",weight:20,desc:"Nouveauté de la question, apport par rapport à l'existant, intérêt pour la communauté pharmaceutique."},
+    {id:"methodologie",label:"Rigueur méthodologique",weight:25,desc:"Objectif clair, schéma d'étude adapté, population ou échantillon, méthodes d'analyse et statistiques décrites."},
+    {id:"resultats",label:"Résultats et analyse",weight:25,desc:"Résultats présentés et chiffrés, cohérents avec la méthode, analyse pertinente."},
+    {id:"conclusion",label:"Conclusion et apport pour la pratique",weight:15,desc:"Conclusion fondée sur les résultats, retombées pour la pratique, la santé publique ou la recherche."},
+    {id:"redaction",label:"Clarté et respect des consignes",weight:15,desc:"Structure IMRaD, rédaction, mots-clés, respect du nombre de mots et de la thématique."}
+  ],
+  seuilOrale:75, seuilPoster:50
+};
+const AVIS={orale:{l:"Orale",k:"orale"},poster:{l:"Poster",k:"poster"},revision:{l:"Révision",k:"revision"},refuse:{l:"Refus",k:"refuse"}};
+const EG=()=>CFG.evalGrid||(CFG.evalGrid=JSON.parse(JSON.stringify(EVAL_DEFAULT)));
+const evalsOf=a=>Array.isArray(a.evals)?a.evals:[];
+function evalTotal(e){ const C=EG().criteria, wsum=C.reduce((t,c)=>t+(+c.weight||0),0)||100; let got=0,used=0;
+  C.forEach(c=>{ const v=e.notes&&e.notes[c.id]; if(v!=null&&v!==""){ got+=(+c.weight||0)*(+v)/10; used+=(+c.weight||0); } });
+  return used?Math.round(got/wsum*1000)/10:null; }
+function scoreOf(a){ const T=evalsOf(a).map(evalTotal).filter(x=>x!=null); return T.length?Math.round(T.reduce((t,x)=>t+x,0)/T.length*10)/10:null; }
+function spread(a){ const T=evalsOf(a).map(evalTotal).filter(x=>x!=null); return T.length>1?Math.round((Math.max(...T)-Math.min(...T))*10)/10:0; }
+function suggest(a){ const sc=scoreOf(a); if(sc==null) return ""; const g=EG(); return sc>=g.seuilOrale?"orale":sc>=g.seuilPoster?"poster":"refuse"; }
+const avisChip=k=>k?`<span class="chip s-${AVIS[k].k}">${AVIS[k].l}</span>`:`<span class="small">—</span>`;
+
+/* ---- nombre de soumissions par auteur ---- */
+const normName=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z\s-]/g," ").replace(/\s+/g," ").trim();
+function authorKey(a){ return (a.email||"").toLowerCase().trim()||normName(a.prenom+" "+a.nom); }
+function submitCounts(){ const m={}; (S.data?S.data.abstracts:[]).forEach(a=>{ const k=authorKey(a); m[k]=(m[k]||0)+1; }); return m; }
+function nameN(a,cnt){ cnt=cnt||submitCounts(); const n=cnt[authorKey(a)]||1; return `${esc(a.prenom+" "+a.nom)} <span class="ncount${n>1?" multi":""}" title="${n} soumission${n>1?"s":""} de cet auteur">(${n})</span>`; }
+function splitAuthors(txt){ return String(txt||"").replace(/[¹²³⁴⁵⁶⁷⁸⁹⁰*†‡§]/g,"").split(/[,;\n]|\s+et\s+|\s+and\s+/i).map(x=>x.replace(/\d+/g,"").replace(/\s+/g," ").trim()).filter(x=>x.length>=3&&/[a-zA-ZÀ-ÿ]/.test(x)); }
+function authorIndex(){ const m={};
+  S.data.abstracts.forEach(a=>{ const seen=new Set();
+    const add=(name,role)=>{ const k=normName(name).split(" ").sort().join(" "); if(!k||seen.has(k)) return; seen.add(k); const r=m[k]||(m[k]={name,refs:[],corr:0}); r.refs.push(a.ref); if(role==="corr") r.corr++; };
+    add(a.prenom+" "+a.nom,"corr"); splitAuthors(a.auteurs).forEach(n=>add(n,"co")); });
+  return Object.values(m).sort((x,y)=>y.refs.length-x.refs.length||x.name.localeCompare(y.name)); }
+
+/* ---- similarité et sessions ---- */
+const STOP=new Set("exemple texte demonstration plateforme alors aussi autre autres avant avec avoir cela celle celles celui cette ceux chez comme comment dans des donc dont elle elles encore entre etait etaient etre fait faire leur leurs lors mais meme moins nous notre nos par parmi pas peu plus pour quand que quel quelle quelles quels qui sans selon ses son sont sous sur tous tout toute toutes tres une vers vous etude etudes travail travaux resultats resultat objectif objectifs methode methodes conclusion introduction patient patients cas total moyen moyenne ainsi afin cours chez annee annees mois jours permet permis montre montrent realise realisee realisees observe observee ayant analyse analyses donnees groupe groupes nombre niveau niveaux partie type types valeur valeurs ensemble prise base present presente presentes cadre service services pharmacien pharmaciens pharmacie pharmaceutique pharmaceutiques avons ete cette entre".split(" "));
+function stem(w){ return w.length>5?w.replace(/(ements|ement|ations|ation|ites|ite|iques|ique|euses|euse|eux|elles|elle|aux|ees|ee|es|s|e)$/,""):w.replace(/s$/,""); }
+function tokens(a){ const out=[], surf={};
+  const push=(txt,wt)=>String(txt||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().split(/[^a-z0-9-]+/).forEach(w=>{ w=w.replace(/^-+|-+$/g,""); if(w.length<4||STOP.has(w)||/^\d+$/.test(w)) return; const st=stem(w); for(let i=0;i<wt;i++) out.push(st); surf[st]=surf[st]||w; });
+  const orig=(txt)=>String(txt||"").split(/[^A-Za-zÀ-ÿ0-9-]+/).forEach(w=>{ const n=w.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase(); if(n.length>=4){ const st=stem(n); if(!tokens.surf[st]||tokens.surf[st].length>w.length) tokens.surf[st]=w.toLowerCase(); } });
+  push(a.titre,3); push(a.motscles,3); push([a.introduction,a.methodes,a.resultats,a.conclusion].join(" "),1);
+  orig(a.titre+" "+a.motscles); return out; }
+tokens.surf={};
+function vectors(list){ tokens.surf={}; const docs=list.map(tokens), df={}; docs.forEach(d=>new Set(d).forEach(t=>df[t]=(df[t]||0)+1)); const N=docs.length;
+  return docs.map(d=>{ const tf={}; d.forEach(t=>tf[t]=(tf[t]||0)+1); const v={}; let n=0; Object.keys(tf).forEach(t=>{ const w=(1+Math.log(tf[t]))*Math.log(1+N/df[t]); v[t]=w; n+=w*w; }); n=Math.sqrt(n)||1; Object.keys(v).forEach(t=>v[t]/=n); return v; }); }
+const cos=(a,b)=>{ let s=0; const [x,y]=Object.keys(a).length<Object.keys(b).length?[a,b]:[b,a]; for(const t in x) if(t in y) s+=x[t]*y[t]; return s; };
+function groupPool(idx,sim,size,out){ const pool=idx.slice();
+  while(pool.length>=size){ let bi=0,bj=1,bs=-1;
+    for(let i=0;i<pool.length;i++) for(let j=i+1;j<pool.length;j++){ const v=sim[pool[i]][pool[j]]; if(v>bs){bs=v;bi=i;bj=j;} }
+    const g=[pool[bi],pool[bj]];
+    while(g.length<size){ let bk=-1,bv=-1; pool.forEach((p,k)=>{ if(g.includes(p)) return; const v=g.reduce((t,q)=>t+sim[p][q],0); if(v>bv){bv=v;bk=p;} }); g.push(bk); }
+    out.push(g); g.forEach(p=>pool.splice(pool.indexOf(p),1)); }
+  return pool; }
+function proposeSessions(list,size){
+  const V=vectors(list), n=list.length, sim=Array.from({length:n},()=>new Float64Array(n));
+  for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){ const v=cos(V[i],V[j])+(list[i].thematique===list[j].thematique?0.08:0); sim[i][j]=sim[j][i]=v; }
+  const groups=[], left=[], byTheme={};
+  list.forEach((a,i)=>(byTheme[a.thematique]=byTheme[a.thematique]||[]).push(i));
+  Object.values(byTheme).forEach(idx=>left.push(...groupPool(idx,sim,size,groups)));
+  const rest=groupPool(left,sim,size,groups);
+  rest.forEach(p=>{ if(!groups.length){ groups.push([p]); return; } let bg=0,bv=-1; groups.forEach((g,k)=>{ const v=g.reduce((t,q)=>t+sim[p][q],0)/g.length; if(v>bv){bv=v;bg=k;} }); groups[bg].push(p); });
+  return groups.map((g,k)=>{ const c={}; g.forEach(i=>Object.entries(V[i]).forEach(([t,w])=>c[t]=(c[t]||0)+w));
+    const top=Object.keys(c).filter(t=>g.filter(i=>t in V[i]).length>=Math.min(2,g.length)).sort((x,y)=>c[y]-c[x]).slice(0,3);
+    const central=g.slice().sort((x,y)=>g.reduce((t,j)=>t+(j!==y?sim[y][j]:0),0)-g.reduce((t,j)=>t+(j!==x?sim[x][j]:0),0))[0];
+    const ref=(list[central].titre+" "+list[central].motscles).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().split(/[^a-z0-9-]+/).map(w=>stem(w));
+    const pos=t=>{ const i=ref.indexOf(t); return i<0?999:i; };
+    const ord=top.sort((x,y)=>pos(x)-pos(y)); let phrase=""; ord.forEach((t,k)=>{ const w=tokens.surf[t]||t; phrase+=k===0?w:(pos(t)===pos(ord[k-1])+1&&pos(t)<999?" ":", ")+w; });
+    const shared=phrase?[phrase]:[];
+    const themes={}; g.forEach(i=>themes[list[i].thematique]=(themes[list[i].thematique]||0)+1); const th=Object.entries(themes).sort((x,y)=>y[1]-x[1])[0][0];
+    const coh=g.length>1?g.reduce((t,i)=>t+g.reduce((u,j)=>u+(i<j?sim[i][j]:0),0),0)/(g.length*(g.length-1)/2):1;
+    return {id:"SE"+String(k+1).padStart(2,"0"),name:autoName(th,shared),theme:th,refs:g.map(i=>list[i].ref),coh:Math.round(Math.min(1,coh)*100),auto:true}; })
+    .sort((x,y)=>x.theme.localeCompare(y.theme)||y.coh-x.coh).map((s,k)=>({...s,id:"SE"+String(k+1).padStart(2,"0")})); }
+function autoName(theme,terms){ const t=terms.filter(Boolean).map(x=>x.replace(/-/g," ")); const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+  return t.length?cap(t.join(", ")):theme; }
+function sessionPool(mode){ return S.data.abstracts.filter(a=>{ const d=a.decision||"en_attente";
+  return mode==="orales"?d==="orale":mode==="acceptes"?(d==="orale"||d==="poster"):mode==="tous"?true:d!=="refuse"; }); }
+
+/* ---- vue ---- */
+function adminEval(){
+  const sub=S.evTab||"notes";
+  const A=S.data.abstracts, done=A.filter(a=>evalsOf(a).length).length, sc=A.map(scoreOf).filter(x=>x!=null);
+  const sg={orale:0,poster:0,refuse:0}; A.forEach(a=>{ const k=suggest(a); if(k) sg[k]++; });
+  const tabs=[["notes","Notation"],["sessions","Sessions proposées"],["auteurs","Auteurs"],["grille","Grille d'évaluation"]];
+  return `<div class="kpis" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+     <div class="kpi" style="cursor:default"><b>${done} / ${A.length}</b><span>Résumés évalués</span></div>
+     <div class="kpi" style="cursor:default"><b>${sc.length?Math.round(sc.reduce((t,x)=>t+x,0)/sc.length):"—"}</b><span>Score moyen /100</span></div>
+     <div class="kpi" style="cursor:default"><b style="color:var(--oral)">${sg.orale}</b><span>Avis : orale (≥ ${EG().seuilOrale})</span></div>
+     <div class="kpi" style="cursor:default"><b style="color:var(--ok)">${sg.poster}</b><span>Avis : poster (≥ ${EG().seuilPoster})</span></div>
+     <div class="kpi" style="cursor:default"><b style="color:var(--danger)">${sg.refuse}</b><span>Avis : refus</span></div></div>
+   <nav class="subtabs">${tabs.map(([k,l])=>`<button data-evtab="${k}" aria-current="${sub===k}">${l}</button>`).join("")}</nav>
+   ${({notes:evNotes,sessions:evSessions,auteurs:evAuthors,grille:evGrid})[sub]()}`; }
+function evFiltered(){ const q=(S.evQ||"").trim().toLowerCase(), f=S.evF||"all";
+  return S.data.abstracts.filter(a=>(f==="all"||(f==="todo"?!evalsOf(a).length:f==="done"?evalsOf(a).length:f==="ecart"?spread(a)>=20:suggest(a)===f))&&(!S.evTheme||a.thematique===S.evTheme)&&
+    (!q||[a.ref,a.titre,a.nom,a.prenom,a.motscles].join(" ").toLowerCase().includes(q)))
+   .sort((x,y)=>(scoreOf(y)??-1)-(scoreOf(x)??-1)||x.ref.localeCompare(y.ref)); }
+function evNotes(){
+  const L=evFiltered(), cnt=submitCounts(); let rank=0;
+  return `<div class="toolbar"><input class="search" id="ev-q" type="search" placeholder="Rechercher : référence, titre, auteur, mot-clé…" value="${esc(S.evQ||"")}">
+     <select class="box" id="ev-f">${[["all","Tous les résumés"],["todo","Non évalués"],["done","Évalués"],["orale","Avis : orale"],["poster","Avis : poster"],["refuse","Avis : refus"],["ecart","Écart ≥ 20 points entre évaluateurs"]].map(([k,l])=>`<option value="${k}"${(S.evF||"all")===k?" selected":""}>${l}</option>`).join("")}</select>
+     <select class="box" id="ev-theme"><option value="">Toutes les thématiques</option>${CFG.themes.map(t=>`<option${t===S.evTheme?" selected":""}>${esc(t)}</option>`).join("")}</select></div>
+   <div class="toolbar"><label class="btn ghost sm" style="cursor:pointer">Importer une évaluation (JSON)<input type="file" id="ev-import" accept=".json,application/json" hidden></label>
+     <button class="btn ghost sm" id="ev-bourse">Reporter les scores dans la bourse</button><button class="btn ghost sm" id="ev-csv">Exporter l'évaluation (Excel)</button>
+     <span class="spacer"></span><span class="small">Évaluateur : <b>${esc(evaluator()||"non renseigné")}</b> <button class="btn text sm" id="ev-who">Changer</button></span></div>
+   <div class="table-wrap"><table class="evtable"><thead><tr><th>Rang</th><th>Réf.</th><th>Titre</th><th>Auteur (soumissions)</th>${EG().criteria.map(c=>`<th title="${esc(c.label)} · ${c.weight} %">${esc(c.label.split(" ")[0])}</th>`).join("")}<th>Score /100</th><th>Avis suggéré</th><th>Décision</th><th></th></tr></thead><tbody>
+   ${L.length?L.map(a=>{ const s=scoreOf(a), E=evalsOf(a); if(s!=null) rank++;
+     const mean=id=>{ const v=E.map(e=>e.notes&&e.notes[id]).filter(x=>x!=null&&x!==""); return v.length?Math.round(v.reduce((t,x)=>t+ +x,0)/v.length*10)/10:"—"; };
+     return `<tr><td>${s!=null?`<span class="rank">${rank}</span>`:""}</td><td class="mono">${esc(a.ref)}</td><td><div class="t-title">${esc(a.titre)}</div><div class="small">${esc(a.thematique)} · ${esc(a.type_travail)}</div></td>
+     <td>${nameN(a,cnt)}<div class="small">${esc(a.etablissement)}</div></td>${EG().criteria.map(c=>`<td class="mono">${mean(c.id)}</td>`).join("")}
+     <td>${s!=null?`<b class="rank" style="font-size:16px">${s}</b><div class="totbar"><i style="width:${s}%"></i></div><div class="small">${E.length} évaluation${E.length>1?"s":""}${spread(a)>=20?` · <span style="color:var(--danger)">écart ${spread(a)}</span>`:""}</div>`:`<span class="small">non évalué</span>`}</td>
+     <td>${avisChip(suggest(a))}</td><td>${chip(a.decision||"en_attente")}</td><td><button class="btn sm" data-evopen="${esc(a.ref)}">${E.some(e=>e.by.toLowerCase()===(evaluator()||"").toLowerCase())?"Modifier":"Évaluer"}</button></td></tr>`; }).join("")
+     :`<tr><td colspan="${9+EG().criteria.length}" class="empty">Aucun résumé ne correspond à ces filtres.</td></tr>`}</tbody></table></div>
+   <p class="small">Score = moyenne des évaluateurs, chacun noté sur la grille (notes de 0 à 10 pondérées). L'avis suggéré n'est qu'une aide : la décision reste à prendre dans la fiche du résumé, qui envoie l'e-mail à l'auteur.</p>`; }
+function evSessions(){
+  const mode=S.sesMode||"non_refuses", size=S.sesSize||3, cnt=submitCounts(), saved=CFG.sessions||[], byRef={}; S.data.abstracts.forEach(a=>byRef[a.ref]=a);
+  const list=S.sesDraft||saved, used=new Set(list.flatMap(s=>s.refs));
+  return `<div class="card" style="display:flex;flex-direction:column;gap:12px"><h3 style="font-size:17px">Regrouper les résumés proches en sessions</h3>
+     <p class="small" style="margin:0">Les résumés sont rapprochés d'après leur titre, leurs mots-clés et leur texte, en priorité à l'intérieur de la même thématique. Chaque session reçoit un nom proposé, modifiable avant l'enregistrement.</p>
+     <div class="wgrid"><div class="field"><label for="ses-mode">Résumés à regrouper</label><select class="box" id="ses-mode">${[["non_refuses","Tous sauf les refusés"],["acceptes","Acceptés (orale et poster)"],["orales","Acceptés en communication orale"],["tous","Tous les résumés"]].map(([k,l])=>`<option value="${k}"${mode===k?" selected":""}>${l} (${sessionPool(k).length})</option>`).join("")}</select></div>
+       <div class="field"><label for="ses-size">Résumés par session</label><select class="box" id="ses-size">${[3,4,5,6].map(n=>`<option${n===size?" selected":""}>${n}</option>`).join("")}</select></div></div>
+     <div class="row"><button class="btn" id="ses-go">${list.length?"Recalculer les sessions":"Proposer les sessions"}</button>${S.sesDraft?`<button class="btn" id="ses-save" style="background:var(--ok)">Enregistrer ces sessions</button><button class="btn ghost" id="ses-cancel">Annuler</button>`:""}${list.length?`<button class="btn ghost" id="ses-csv">Exporter (Excel)</button>`:""}<span class="small">${S.sesDraft?"Proposition non enregistrée.":saved.length?saved.length+" session(s) enregistrée(s).":""}</span></div></div>
+   ${list.length?`<div class="ses-grid">${list.map((s,k)=>`<div class="card ses"><div class="row" style="gap:8px"><span class="mono small">${esc(s.id||("SE"+String(k+1).padStart(2,"0")))}</span><span class="small">${esc(s.theme||"")}</span><span class="spacer"></span>${s.coh!=null?`<span class="small" title="Proximité moyenne des résumés">proximité ${s.coh} %</span>`:""}</div>
+       <input class="box ses-name" data-sesname="${k}" value="${esc(s.name)}" aria-label="Nom de la session">
+       ${s.refs.map(r=>{ const a=byRef[r]; if(!a) return `<div class="small">${esc(r)} (supprimé)</div>`; const sc=scoreOf(a); return `<div class="ses-item"><div><span class="mono small">${esc(r)}</span> ${chip(a.decision||"en_attente")}<div class="t-title" style="font-size:13.5px">${esc(a.titre)}</div><div class="small">${nameN(a,cnt)} · ${esc(a.etablissement)}${sc!=null?` · <b>${sc}</b>/100`:""}</div></div>
+         <select class="box" data-sesmove="${k}|${esc(r)}" style="padding:4px 6px;font-size:12px" aria-label="Déplacer ${esc(r)}"><option value="">Déplacer…</option>${list.map((t,j)=>j===k?"":`<option value="${j}">vers ${esc(t.id||("SE"+(j+1)))}</option>`).join("")}<option value="new">vers une nouvelle session</option><option value="out">retirer</option></select></div>`; }).join("")}</div>`).join("")}</div>
+     ${(()=>{ const out=sessionPool(mode).filter(a=>!used.has(a.ref)); return out.length?`<div class="notice warn">${out.length} résumé(s) de la sélection ne sont dans aucune session : ${out.map(a=>esc(a.ref)).join(", ")}.</div>`:""; })()}`:`<div class="card empty">Aucune session pour l'instant. Choisissez les résumés à regrouper puis cliquez sur « Proposer les sessions ».</div>`}`; }
+function evAuthors(){
+  const L=authorIndex(), q=normName(S.auQ||""), byRef={}; S.data.abstracts.forEach(a=>byRef[a.ref]=a);
+  const F=L.filter(x=>!q||normName(x.name).includes(q));
+  return `<div class="toolbar"><input class="search" id="au-q" type="search" placeholder="Rechercher un auteur…" value="${esc(S.auQ||"")}"><span class="small">${L.length} auteurs distincts · ${L.filter(x=>x.refs.length>1).length} figurent sur plusieurs résumés</span></div>
+   <div class="table-wrap"><table><thead><tr><th>Auteur (soumissions)</th><th>Auteur correspondant</th><th>Résumés</th></tr></thead><tbody>
+   ${F.slice(0,400).map(x=>`<tr><td><b>${esc(x.name)}</b> <span class="ncount${x.refs.length>1?" multi":""}">(${x.refs.length})</span></td><td class="small">${x.corr?x.corr+" fois":"—"}</td><td class="small">${x.refs.map(r=>`<button class="btn text sm" data-open="${esc(r)}" style="padding:0 6px 0 0" title="${esc(byRef[r]?byRef[r].titre:"")}">${esc(r)}</button>`).join(" ")}</td></tr>`).join("")||`<tr><td colspan="3" class="empty">Aucun auteur.</td></tr>`}</tbody></table></div>
+   <p class="small">Le nombre entre parenthèses compte les résumés où le nom apparaît, comme auteur correspondant ou co-auteur. Les noms sont rapprochés sans tenir compte des accents ni de l'ordre prénom/nom.</p>`; }
+function evGrid(){ const G=EG(), w=G.criteria.reduce((t,c)=>t+(+c.weight||0),0);
+  return `<div class="card" style="display:flex;flex-direction:column;gap:14px"><h3 style="font-size:17px">Grille d'évaluation scientifique</h3>
+    <p class="small" style="margin:0">Chaque critère est noté de 0 à 10 par l'évaluateur, puis pondéré. Le score final est sur 100.${w!==100?` <b style="color:var(--danger)">Les poids totalisent ${w} % au lieu de 100 %.</b>`:""}</p>
+    ${G.criteria.map((c,i)=>`<div class="crit-row"><div class="field" style="flex:1"><label for="gc-l-${i}">Critère ${i+1}</label><input class="box" id="gc-l-${i}" value="${esc(c.label)}"><textarea class="box-input" id="gc-d-${i}" rows="2" style="margin-top:6px">${esc(c.desc||"")}</textarea></div>
+      <div class="field" style="width:110px"><label for="gc-w-${i}">Poids (%)</label><input class="box" type="number" min="0" max="100" id="gc-w-${i}" value="${c.weight}"><button class="btn text sm" data-gcdel="${i}" style="color:var(--danger);padding-left:0">Retirer</button></div></div>`).join("")}
+    <div><button class="btn ghost sm" id="gc-add">+ Ajouter un critère</button></div>
+    <div class="wgrid"><div class="field"><label for="gc-so">Seuil « orale » (score ≥)</label><input class="box" type="number" min="0" max="100" id="gc-so" value="${G.seuilOrale}"></div>
+      <div class="field"><label for="gc-sp">Seuil « poster » (score ≥)</label><input class="box" type="number" min="0" max="100" id="gc-sp" value="${G.seuilPoster}"></div></div>
+    <div class="row"><button class="btn" id="gc-save">Enregistrer la grille</button><button class="btn text" id="gc-reset">Revenir à la grille par défaut</button></div></div>`; }
+function evaluator(){ try{ return localStorage.getItem("fap10_evaluator")||""; }catch(e){ return S.evWho||""; } }
+function setEvaluator(v){ S.evWho=v; try{ localStorage.setItem("fap10_evaluator",v); }catch(e){} }
+function evalDrawer(a){
+  const me=evaluator(), mine=evalsOf(a).find(e=>e.by.toLowerCase()===me.toLowerCase())||{notes:{},commentaire:"",avis:""}, cnt=submitCounts();
+  return `<div class="scrim" id="scrim"><aside class="drawer evdrawer" role="dialog" aria-modal="true" aria-label="Évaluer ${esc(a.ref)}">
+    <div class="row"><span class="mono">${esc(a.ref)}</span>${chip(a.decision||"en_attente")}<span class="spacer"></span><button class="btn ghost sm" id="ev-prev">‹ Précédent</button><button class="btn ghost sm" id="ev-next">Suivant ›</button><button class="btn ghost sm" id="d-close">Fermer</button></div>
+    <div class="evcols"><div class="card abs"><span class="section-tag">${esc(a.thematique)} · ${esc(a.type_travail)}</span><h3 style="font-size:19px;margin:6px 0">${esc(a.titre)}</h3>
+      <p class="small" style="white-space:pre-wrap">${esc(a.auteurs)}</p><p class="small">Auteur correspondant : ${nameN(a,cnt)} · ${esc(a.etablissement)}</p>
+      ${ABS_FIELDS.map((k,i)=>`<h4>${["Introduction","Matériel et méthodes","Résultats","Conclusion"][i]}</h4><p>${esc(a[k])}</p>`).join("")}<h4>Mots-clés</h4><p>${esc(a.motscles)}</p><p class="small mono">${totalWords(a)} mots · souhait : ${esc(a.mode)}</p></div>
+    <div class="card" style="display:flex;flex-direction:column;gap:12px;align-self:start;position:sticky;top:0">
+      <div class="field"><label for="ev-by">Évaluateur</label><input class="box" id="ev-by" value="${esc(me)}" placeholder="Ex. : Pr A. Benali"></div>
+      ${EG().criteria.map(c=>`<div class="crit"><div class="row" style="gap:8px"><label for="ev-n-${c.id}" style="flex:1;font-weight:500">${esc(c.label)} <span class="small">· ${c.weight} %</span></label><input class="note-in" type="number" min="0" max="10" step="0.5" id="ev-n-${c.id}" data-crit="${c.id}" value="${mine.notes[c.id]??""}" placeholder="/10"></div><div class="small">${esc(c.desc||"")}</div></div>`).join("")}
+      <div class="evtotal"><span>Score</span><b id="ev-total">—</b><span class="small" id="ev-sugg"></span></div>
+      <div class="field"><label for="ev-com">Appréciation (pour le comité)</label><textarea class="box-input" id="ev-com" rows="4" placeholder="Points forts, points faibles, recommandation…">${esc(mine.commentaire||"")}</textarea></div>
+      <div class="row"><button class="btn" id="ev-save">Enregistrer l'évaluation</button><span class="small" id="ev-msg"></span></div>
+      ${evalsOf(a).length?`<div><span class="q-label" style="font-size:14px">Évaluations enregistrées</span>${evalsOf(a).map(e=>`<div class="ev-other"><div class="row" style="gap:6px"><b>${esc(e.by)}</b>${e.source?`<span class="small">· ${esc(e.source)}</span>`:""}<span class="spacer"></span><b>${evalTotal(e)??"—"}</b>/100<button class="btn text sm" data-evdel="${esc(e.by)}" style="color:var(--danger)">Supprimer</button></div><div class="small mono">${EG().criteria.map(c=>esc(c.label.split(" ")[0])+" "+(e.notes[c.id]??"—")).join(" · ")}</div>${e.commentaire?`<div class="small" style="white-space:pre-wrap;margin-top:4px">${esc(e.commentaire)}</div>`:""}</div>`).join("")}<div class="small" style="margin-top:6px">Moyenne : <b>${scoreOf(a)??"—"}</b>/100 · avis suggéré : ${avisChip(suggest(a))}</div></div>`:""}
+    </div></div></aside></div>`; }
+function openEval(ref){ const a=S.data.abstracts.find(x=>x.ref===ref); if(!a) return; S.evOpen=ref; $("#layer").innerHTML=evalDrawer(a); bindEval(a); }
+function bindEval(a){
+  const upd=()=>{ const e={notes:{}}; $$("[data-crit]").forEach(i=>{ if(i.value!=="") e.notes[i.dataset.crit]=+i.value; }); const t=evalTotal(e); $("#ev-total").textContent=t==null?"—":t+" / 100";
+    const g=EG(); $("#ev-sugg").innerHTML=t==null?"":avisChip(t>=g.seuilOrale?"orale":t>=g.seuilPoster?"poster":"refuse"); };
+  $$("[data-crit]").forEach(i=>i.oninput=upd); upd();
+  $("#d-close").onclick=()=>{ closeDrawer(); render(); }; $("#scrim").onclick=e=>{ if(e.target.id==="scrim"){ closeDrawer(); render(); } };
+  document.addEventListener("keydown",onEsc);
+  const L=evFiltered(), i=L.findIndex(x=>x.ref===a.ref);
+  $("#ev-prev").disabled=i<=0; $("#ev-next").disabled=i<0||i>=L.length-1;
+  $("#ev-prev").onclick=()=>openEval(L[i-1].ref); $("#ev-next").onclick=()=>openEval(L[i+1].ref);
+  $("#ev-save").onclick=async()=>{ const by=$("#ev-by").value.trim(); if(!by){ $("#ev-msg").textContent="Indiquez votre nom d'évaluateur."; $("#ev-by").focus(); return; }
+    const notes={}; let bad=false; $$("[data-crit]").forEach(x=>{ if(x.value==="") return; const v=+x.value; if(!(v>=0&&v<=10)) bad=true; notes[x.dataset.crit]=v; });
+    if(bad){ $("#ev-msg").textContent="Les notes vont de 0 à 10."; return; } if(!Object.keys(notes).length){ $("#ev-msg").textContent="Saisissez au moins une note."; return; }
+    setEvaluator(by); $("#ev-save").disabled=true;
+    try{ const r=await API.adminEvalSave(S.token,a.ref,{by,notes,commentaire:$("#ev-com").value,source:"Comité scientifique"}); Object.assign(a,r); toast("Évaluation enregistrée : "+evalTotal({notes})+"/100.");
+      const L2=evFiltered(), nx=L2.find(x=>x.ref!==a.ref&&!evalsOf(x).some(e=>e.by.toLowerCase()===by.toLowerCase()));
+      if(nx) openEval(nx.ref); else { closeDrawer(); render(); } }
+    catch(e){ $("#ev-msg").textContent=e.message; $("#ev-save").disabled=false; } };
+  $$("[data-evdel]").forEach(b=>b.onclick=async()=>{ if(!b.dataset.armed){ b.dataset.armed="1"; b.textContent="Confirmer"; return; }
+    try{ const r=await API.adminEvalDelete(S.token,a.ref,b.dataset.evdel); Object.assign(a,r); openEval(a.ref); toast("Évaluation supprimée."); }catch(e){ toast(e.message); } });
+}
+function bindEvalTab(){
+  $$("[data-evtab]").forEach(b=>b.onclick=()=>{ S.evTab=b.dataset.evtab; render(); });
+  $$("[data-open]").forEach(b=>b.onclick=()=>openDrawer(b.dataset.open));
+  const T=S.evTab||"notes";
+  if(T==="notes"){
+    $("#ev-q").oninput=e=>{ S.evQ=e.target.value; clearTimeout(S._evt); S._evt=setTimeout(()=>{ render(); const q=$("#ev-q"); q.focus(); q.setSelectionRange(q.value.length,q.value.length); },250); };
+    $("#ev-f").onchange=e=>{ S.evF=e.target.value; render(); }; $("#ev-theme").onchange=e=>{ S.evTheme=e.target.value; render(); };
+    $$("[data-evopen]").forEach(b=>b.onclick=()=>openEval(b.dataset.evopen));
+    $("#ev-who").onclick=openWho;
+    $("#ev-csv").onclick=exportEvalCSV;
+    $("#ev-bourse").onclick=async()=>{ const list=S.data.abstracts.filter(a=>a.bourse==="Oui"&&scoreOf(a)!=null).map(a=>({ref:a.ref,bourse_note:String(Math.round(scoreOf(a)/10*2)/2)}));
+      if(!list.length){ toast("Aucun candidat à la bourse n'a encore de score."); return; }
+      try{ const upd=await API.adminBourseSave(S.token,list); upd.forEach(u=>Object.assign(S.data.abstracts.find(x=>x.ref===u.ref)||{},u)); toast(list.length+" note(s) du comité reportée(s) dans la bourse (score / 10)."); }catch(e){ toast(e.message); } };
+    $("#ev-import").onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ await importEvalFile(f); }catch(err){ toast(err.message,9000); } e.target.value=""; };
+  }
+  if(T==="sessions"){
+    $("#ses-mode").onchange=e=>{ S.sesMode=e.target.value; render(); }; $("#ses-size").onchange=e=>{ S.sesSize=+e.target.value; render(); };
+    $("#ses-go").onclick=()=>{ const pool=sessionPool(S.sesMode||"non_refuses"); if(pool.length<2){ toast("Pas assez de résumés à regrouper."); return; } S.sesDraft=proposeSessions(pool,S.sesSize||3); render(); toast(S.sesDraft.length+" sessions proposées. Vérifiez les noms puis enregistrez."); };
+    $("#ses-cancel")&&($("#ses-cancel").onclick=()=>{ S.sesDraft=null; render(); });
+    $("#ses-save")&&($("#ses-save").onclick=async()=>{ CFG.sessions=S.sesDraft.filter(s=>s.refs.length); S.sesDraft=null; await saveCfg(CFG.sessions.length+" sessions enregistrées."); render(); });
+    $("#ses-csv")&&($("#ses-csv").onclick=exportSessionsCSV);
+    const L=()=>S.sesDraft||(S.sesDraft=JSON.parse(JSON.stringify(CFG.sessions||[])));
+    $$("[data-sesname]").forEach(i=>i.onchange=()=>{ L()[+i.dataset.sesname].name=i.value.trim()||L()[+i.dataset.sesname].name; render(); });
+    $$("[data-sesmove]").forEach(sl=>sl.onchange=()=>{ const [k,ref]=sl.dataset.sesmove.split("|"), list=L(), from=list[+k]; from.refs=from.refs.filter(r=>r!==ref);
+      if(sl.value==="new") list.push({id:"SE"+String(list.length+1).padStart(2,"0"),name:"Nouvelle session",theme:"",refs:[ref]}); else if(sl.value!=="out") list[+sl.value].refs.push(ref);
+      S.sesDraft=list.filter(s=>s.refs.length); render(); });
+  }
+  if(T==="auteurs"){ $("#au-q").oninput=e=>{ S.auQ=e.target.value; clearTimeout(S._aut); S._aut=setTimeout(()=>{ render(); const q=$("#au-q"); q.focus(); q.setSelectionRange(q.value.length,q.value.length); },250); }; }
+  if(T==="grille"){
+    const read=()=>EG().criteria.map((c,i)=>({id:c.id,label:$("#gc-l-"+i).value.trim()||c.label,desc:$("#gc-d-"+i).value.trim(),weight:Math.max(0,+$("#gc-w-"+i).value||0)}));
+    $("#gc-add").onclick=()=>{ CFG.evalGrid.criteria=read(); CFG.evalGrid.criteria.push({id:"c"+Date.now().toString(36),label:"Nouveau critère",weight:0,desc:""}); render(); };
+    $$("[data-gcdel]").forEach(b=>b.onclick=()=>{ const C=read(); if(C.length<=1){ toast("La grille doit garder au moins un critère."); return; } C.splice(+b.dataset.gcdel,1); CFG.evalGrid.criteria=C; render(); });
+    $("#gc-save").onclick=async()=>{ const C=read(), w=C.reduce((t,c)=>t+c.weight,0), so=+$("#gc-so").value, sp=+$("#gc-sp").value;
+      if(w!==100){ toast("Les poids doivent totaliser 100 % (actuellement "+w+" %)."); return; } if(!(sp<=so)){ toast("Le seuil poster doit être inférieur ou égal au seuil orale."); return; }
+      CFG.evalGrid={criteria:C,seuilOrale:so,seuilPoster:sp}; await saveCfg("Grille d'évaluation enregistrée. Les scores sont recalculés."); render(); };
+    $("#gc-reset").onclick=()=>{ CFG.evalGrid=JSON.parse(JSON.stringify(EVAL_DEFAULT)); render(); toast("Grille par défaut chargée : cliquez sur Enregistrer pour la conserver."); };
+  }
+}
+function openWho(){ $("#layer").innerHTML=`<div class="scrim" id="scrim" style="justify-content:center;align-items:center"><div class="card" style="width:min(420px,92vw);display:flex;flex-direction:column;gap:12px"><h3 style="font-size:17px">Qui évalue ?</h3>
+  <p class="small" style="margin:0">Votre nom est enregistré avec chaque note, pour que le comité puisse comparer les évaluateurs.</p><input class="box" id="who-in" value="${esc(evaluator())}" placeholder="Ex. : Pr A. Benali"><div class="row"><button class="btn" id="who-ok">Valider</button><button class="btn ghost" id="who-no">Annuler</button></div></div></div>`;
+  $("#who-in").focus(); $("#who-ok").onclick=()=>{ const v=$("#who-in").value.trim(); if(v) setEvaluator(v); closeDrawer(); render(); }; $("#who-no").onclick=()=>{ closeDrawer(); }; }
+async function importEvalFile(f){
+  let j; try{ j=JSON.parse(await f.text()); }catch(e){ throw new Error("Fichier illisible : il doit s'agir du fichier JSON d'évaluation."); }
+  const evs=Array.isArray(j)?j:(j.evaluations||[]);
+  if(j.grid&&Array.isArray(j.grid.criteria)&&j.grid.criteria.length){ CFG.evalGrid={...EVAL_DEFAULT,...j.grid}; }
+  let msg=[];
+  if(evs.length){ const r=await API.adminEvalImport(S.token,evs); r.updated.forEach(u=>Object.assign(S.data.abstracts.find(x=>x.ref===u.ref)||{},u)); msg.push(r.updated.length+" évaluation(s) importée(s)"+(r.missing.length?" · références introuvables : "+r.missing.slice(0,8).join(", "):"")); }
+  if(Array.isArray(j.sessions)&&j.sessions.length){ CFG.sessions=j.sessions.map((s,k)=>({id:s.id||"SE"+String(k+1).padStart(2,"0"),name:String(s.name||"Session "+(k+1)).slice(0,200),theme:s.theme||"",refs:(s.refs||[]).map(String),note:s.note||"",coh:s.coh??null})); msg.push(CFG.sessions.length+" session(s) proposée(s)"); }
+  if(j.grid||j.sessions) await saveCfg();
+  render(); toast(msg.join(" · ")||"Aucune donnée reconnue dans le fichier.",9000); }
+function csvDownload(name,rows){ const cell=v=>'"'+String(v??"").replace(/"/g,'""')+'"'; const blob=new Blob(["﻿"+rows.map(r=>r.map(cell).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"});
+  const u=URL.createObjectURL(blob), l=document.createElement("a"); l.href=u; l.download=name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); }
+function exportEvalCSV(){ const C=EG().criteria, cnt=submitCounts(); let rank=0;
+  const L=[...S.data.abstracts].sort((x,y)=>(scoreOf(y)??-1)-(scoreOf(x)??-1));
+  csvDownload("evaluation-resumes-fap-"+new Date().toISOString().slice(0,10)+".csv",[["Rang","Référence","Titre","Thématique","Auteur correspondant","Nb de soumissions de l'auteur","Établissement",...C.map(c=>c.label+" (/10)"),"Score /100","Nb d'évaluations","Évaluateurs","Avis suggéré","Décision actuelle","Appréciations"]]
+    .concat(L.map(a=>{ const E=evalsOf(a), s=scoreOf(a); const m=id=>{ const v=E.map(e=>e.notes[id]).filter(x=>x!=null); return v.length?Math.round(v.reduce((t,x)=>t+ +x,0)/v.length*10)/10:""; };
+      return [s!=null?++rank:"",a.ref,a.titre,a.thematique,a.prenom+" "+a.nom,cnt[authorKey(a)]||1,a.etablissement,...C.map(c=>m(c.id)),s??"",E.length,E.map(e=>e.by).join(", "),suggest(a)?AVIS[suggest(a)].l:"",(STATUS[a.decision]||STATUS.en_attente).label,E.map(e=>e.commentaire?e.by+" : "+e.commentaire:"").filter(Boolean).join(" | ")]; })));
+  toast("Évaluation exportée."); }
+function exportSessionsCSV(){ const list=S.sesDraft||CFG.sessions||[], byRef={}, cnt=submitCounts(); S.data.abstracts.forEach(a=>byRef[a.ref]=a);
+  const rows=[["Session","Nom de la session","Thématique","Ordre","Référence","Titre","Orateur","Nb de soumissions de l'orateur","Établissement","Score /100","Décision"]];
+  list.forEach(s=>s.refs.forEach((r,i)=>{ const a=byRef[r]||{}; rows.push([s.id,s.name,s.theme||a.thematique||"",i+1,r,a.titre||"",a.prenom?(a.prenom+" "+a.nom):"",a.prenom?(cnt[authorKey(a)]||1):"",a.etablissement||"",a.ref?scoreOf(a)??"":"",a.ref?(STATUS[a.decision]||STATUS.en_attente).label:""]); }));
+  csvDownload("sessions-proposees-fap-"+new Date().toISOString().slice(0,10)+".csv",rows); toast("Sessions exportées."); }
 
 /* ---- Communication ---- */
 function newComp(refs){ const t=CFG.templates.find(x=>x.kind==="com")||CFG.templates[0]; return {target:refs&&refs.length?"sel":"seg",refs:refs||[],decs:["orale","poster"],theme:"",tplId:t.id,subject:t.subject,body:t.body,confirm:false}; }
@@ -864,10 +1140,11 @@ function drawerHTML(a){
     <div class="card abs"><span class="section-tag">${esc(a.thematique)} · ${esc(a.type_travail)}</span><h3 style="font-size:20px;margin:6px 0">${esc(a.titre)}</h3>
       <p class="small" style="white-space:pre-wrap">${esc(a.auteurs)}</p><p class="small" style="white-space:pre-wrap;margin-top:4px">${esc(a.affiliations)}</p>
       ${ABS_FIELDS.map((k,i)=>`<h4>${["Introduction","Matériel et méthodes","Résultats","Conclusion"][i]}</h4><p>${esc(a[k])}</p>`).join("")}<h4>Mots-clés</h4><p>${esc(a.motscles)}</p><p class="small mono" style="margin-top:12px">${totalWords(a)} mots</p></div>
-    <div class="card"><dl class="dl"><dt>Auteur correspondant</dt><dd>${esc(a.prenom+" "+a.nom)}</dd><dt>E-mail</dt><dd>${esc(a.email)}</dd><dt>Téléphone</dt><dd>${esc(a.tel)} ${waBadge(a)}</dd>
+    <div class="card"><dl class="dl"><dt>Auteur correspondant</dt><dd>${nameN(a)}</dd><dt>E-mail</dt><dd>${esc(a.email)}</dd><dt>Téléphone</dt><dd>${esc(a.tel)} ${waBadge(a)}</dd>
       <dt>Statut</dt><dd>${esc(a.statut_pro)}</dd><dt>Établissement</dt><dd>${esc(a.etablissement)}</dd><dt>Wilaya</dt><dd>${esc(a.wilaya)}</dd><dt>Souhait</dt><dd>${esc(a.mode)}</dd>
       <dt>Conflits d'intérêts</dt><dd>${esc(a.conflits)}</dd><dt>Reçu le</dt><dd>${esc(fmtDate(a.date))}</dd>${a.modifie?`<dt>Modifié le</dt><dd>${esc(fmtDate(a.modifie))}</dd>`:""}${a.date_decision?`<dt>Dernière décision</dt><dd>${esc(fmtDate(a.date_decision))}${a.notifie?" · auteur notifié":""}</dd>`:""}</dl></div>
     ${a.bourse==="Oui"?drawerBourse(a):""}
+    <div class="card row" style="gap:10px"><span class="q-label" style="font-size:15px;margin:0">Évaluation scientifique</span>${scoreOf(a)!=null?`<b class="rank">${scoreOf(a)}</b><span class="small">/100 · ${evalsOf(a).length} évaluation(s) · avis suggéré</span>${avisChip(suggest(a))}`:`<span class="small">non évalué</span>`}<span class="spacer"></span><button class="btn ghost sm" id="d-eval">Évaluer</button></div>
     <div class="card"><span class="q-label">Statut de la soumission</span>
       <div class="decide" style="margin-top:8px">${Object.keys(STATUS).map(k=>`<button class="dbtn s-${k}" data-dec="${k}" aria-pressed="${d===k}">${esc(STATUS[k].short==="Orale"?"Accepté – Orale":STATUS[k].short==="Poster"?"Accepté – Poster":STATUS[k].short)}</button>`).join("")}</div>
       <label class="q-label" for="d-com" style="margin-top:16px;font-size:14px">Message à l'auteur <span class="small">(inséré dans l'e-mail via {{commentaire}})</span></label>
@@ -958,6 +1235,7 @@ function bindAdmin(){
   $$("[data-atab]").forEach(b=>b.onclick=()=>{S.atab=b.dataset.atab;render();});
   $$("[data-var]").forEach(b=>b.onclick=()=>insertVar(b));
   const T=S.atab;
+  if(T==="eval") bindEvalTab();
   if(T==="bourse"){
     const save=async(list,msg)=>{ try{ const upd=await API.adminBourseSave(S.token,list); upd.forEach(u=>Object.assign(S.data.abstracts.find(x=>x.ref===u.ref)||{},u)); render(); if(msg) toast(msg); }catch(e){ toast(e.message); } };
     $$("[data-note]").forEach(i=>i.onchange=()=>{ const v=i.value; if(v!==""&&(+v<0||+v>10)){ toast("La note du comité va de 0 à 10."); return; } save([{ref:i.dataset.note,bourse_note:v}],"Note enregistrée, classement mis à jour."); });
@@ -1103,6 +1381,7 @@ function bindDrawer(a){
   $("#d-toggle").onclick=()=>{ showPrev=!showPrev; refresh(); };
   $("#d-mail").onclick=()=>{ closeDrawer(); S.comp=newComp([a.ref]); S.atab="com"; render(); };
   $("#d-edit").onclick=()=>openEdit(a);
+  $("#d-eval")&&($("#d-eval").onclick=()=>openEval(a.ref));
   if($("#b-save")){
     $("#b-save").onclick=async()=>{ const b=$("#b-save"); const n=$("#b-note").value, o=$("#b-orig").value;
       if((n!==""&&(+n<0||+n>10))||(o!==""&&(+o<0||+o>10))){ toast("Les notes vont de 0 à 10."); return; }
