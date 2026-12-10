@@ -453,7 +453,7 @@ const ACTIONS = { getPublicConfig, submitAbstract, getStatus, sendContact, admin
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'GET') {
-    return res.status(200).json({ ok: true, service: 'API résumés – 10ème Congrès FAP', db: !!(process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL), mail: mailReady(), admin: !!process.env.ADMIN_PASSWORD });
+    return res.status(200).json({ ok: true, service: 'API résumés – 10ème Congrès FAP', db: !!(process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL), mail: mailReady(), admin: !!process.env.ADMIN_PASSWORD, liaison: true, liaisonKey: !!process.env.ABSTRACTS_LINK_KEY });
   }
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Méthode non autorisée.' });
   try {
