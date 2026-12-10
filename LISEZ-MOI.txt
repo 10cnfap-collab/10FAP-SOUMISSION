@@ -1,0 +1,24 @@
+Mise à jour : évaluation scientifique des résumés selon la fiche FAP (10ème Congrès FAP)
+
+1. Dans le dépôt GitHub (10FAP-SOUMISSION), remplacer :
+     index.html        (à la racine)
+     api/index.js      (dans le dossier api)
+   Vercel redéploie tout seul. Les résumés, décisions et bourses sont conservés.
+
+2. Sur le site : Administration > Évaluation > « Importer une évaluation (JSON) »
+   et choisir le fichier evaluation-experte-FAP10.json.
+   Cela charge la grille de la fiche FAP (8 critères notés sur 5), la règle d'équité entre auteurs,
+   les 240 évaluations (évaluateur « Expert IA (Claude) ») et 14 sessions :
+   8 sessions orales de 3 à 5 communications et 6 sessions de 15 à 20 posters.
+
+   Règle d'équité (réglable dans Évaluation > Grille d'évaluation) : au plus 1 oral et 2 communications
+   retenues par auteur présentateur ; ses résumés les mieux notés passent en premier.
+   Le contrôle par auteur est dans Évaluation > Auteurs.
+
+3. Les membres du comité ajoutent ensuite leurs propres évaluations (bouton Évaluer) :
+   la fiche prévoit deux évaluations indépendantes par résumé, et un 3e expert si l'écart dépasse 15 points.
+
+4. LIAISON AVEC LA PLATEFORME DU PROGRAMME (import des résumés par référence)
+   Dans ce projet Vercel (résumés) : Settings > Environment Variables, ajoutez
+     ABSTRACTS_LINK_KEY = une longue chaîne au choix (la même que dans le projet du programme)
+   puis redéployez.

@@ -1109,7 +1109,7 @@ async function importEvalFile(f){
   if(j.grid&&Array.isArray(j.grid.criteria)&&j.grid.criteria.length){ CFG.evalGrid=JSON.parse(JSON.stringify({...EVAL_DEFAULT,...j.grid})); }
   let msg=[];
   if(evs.length){ const r=await API.adminEvalImport(S.token,evs); r.updated.forEach(u=>Object.assign(S.data.abstracts.find(x=>x.ref===u.ref)||{},u)); msg.push(r.updated.length+" évaluation(s) importée(s)"+(r.missing.length?" · références introuvables : "+r.missing.slice(0,8).join(", "):"")); }
-  if(Array.isArray(j.sessions)&&j.sessions.length){ CFG.sessions=j.sessions.map((s,k)=>({id:s.id||"SE"+String(k+1).padStart(2,"0"),name:String(s.name||"Session "+(k+1)).slice(0,200),theme:s.theme||"",refs:(s.refs||[]).map(String),note:s.note||"",coh:s.coh??null})); msg.push(CFG.sessions.length+" session(s) proposée(s)"); }
+  if(Array.isArray(j.sessions)&&j.sessions.length){ CFG.sessions=j.sessions.map((s,k)=>({id:s.id||"SE"+String(k+1).padStart(2,"0"),name:String(s.name||"Session "+(k+1)).slice(0,200),theme:s.theme||"",refs:(s.refs||[]).map(String),note:s.note||"",format:s.format||"",coh:s.coh??null})); msg.push(CFG.sessions.length+" session(s) proposée(s)"); }
   if(j.grid||j.sessions) await saveCfg();
   render(); toast(msg.join(" · ")||"Aucune donnée reconnue dans le fichier.",9000); }
 function csvDownload(name,rows){ const cell=v=>'"'+String(v??"").replace(/"/g,'""')+'"'; const blob=new Blob(["﻿"+rows.map(r=>r.map(cell).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"});

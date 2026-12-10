@@ -409,9 +409,45 @@ async function adminReply(ctx, token, id, text) {
   return m;
 }
 
+
+/* ---------------- Liaison avec la plateforme du programme ----------------
+   La plateforme du programme appelle ces deux fonctions de serveur à serveur, avec la clé partagée
+   ABSTRACTS_LINK_KEY (même valeur dans les deux projets Vercel). Elles ne renvoient que ce qu'il faut
+   pour construire le programme : titre, thématique, auteurs, coordonnées de l'auteur présentateur. */
+function linkAuth(key) {
+  const real = process.env.ABSTRACTS_LINK_KEY;
+  if (!real) fail('Liaison non configurée : ajoutez la variable ABSTRACTS_LINK_KEY dans le projet Vercel des résumés.');
+  const h = x => crypto.createHash('sha256').update(String(x || '')).digest();
+  if (!crypto.timingSafeEqual(h(key), h(real))) fail('Clé de liaison incorrecte : ABSTRACTS_LINK_KEY doit avoir la même valeur dans les deux projets.');
+}
+const normRef = r => { const x = clean(r, 30).toUpperCase().replace(/\s+/g, ''); return /^\d{1,4}$/.test(x) ? PREFIX + x.padStart(4, '0') : x; };
+const sessFormat = s => s.format || (/^\s*orale/i.test(s.note || '') ? 'Orale' : /^\s*poster/i.test(s.note || '') ? 'Poster' : '');
+async function programmeLookup(ctx, key, refs) {
+  linkAuth(key); await rateLimit(ctx, 'lk', 300, 600);
+  const L = [...new Set((Array.isArray(refs) ? refs : [refs]).map(normRef).filter(Boolean))].slice(0, 60);
+  if (!L.length) fail('Indiquez au moins une référence de résumé.');
+  const c = await cfg(), S = Array.isArray(c.sessions) ? c.sessions : [];
+  const out = [];
+  for (const ref of L) {
+    const a = await hGet(K.abs, ref);
+    if (!a) { out.push({ ref, found: false }); continue; }
+    const se = S.find(x => (x.refs || []).includes(ref));
+    out.push({ ref, found: true, titre: a.titre, thematique: a.thematique, type_travail: a.type_travail, mode: a.mode,
+      auteurs: a.auteurs, affiliations: a.affiliations, motscles: a.motscles, decision: a.decision || 'en_attente',
+      session: se ? { id: se.id, name: se.name, format: sessFormat(se) } : null,
+      presenter: { prenom: a.prenom, nom: a.nom, email: a.email, tel: a.tel, statut_pro: a.statut_pro, etablissement: a.etablissement, wilaya: a.wilaya } });
+  }
+  return out;
+}
+async function programmeSessions(ctx, key) {
+  linkAuth(key); await rateLimit(ctx, 'lk', 300, 600);
+  const c = await cfg();
+  return (Array.isArray(c.sessions) ? c.sessions : []).map(s => ({ id: s.id, name: s.name, theme: s.theme || '', format: sessFormat(s), refs: s.refs || [] }));
+}
+
 const ACTIONS = { getPublicConfig, submitAbstract, getStatus, sendContact, adminLogin, adminData,
   adminSaveSettings, adminDecide, adminSendMail, adminMarkRead, adminReply, adminTestMail, adminUpdateAbstract, adminDeleteAbstract, adminBourseSave,
-  adminEvalSave, adminEvalDelete, adminEvalImport };
+  adminEvalSave, adminEvalDelete, adminEvalImport, programmeLookup, programmeSessions };
 
 /* ---------------- Handler Vercel ---------------- */
 module.exports = async (req, res) => {
