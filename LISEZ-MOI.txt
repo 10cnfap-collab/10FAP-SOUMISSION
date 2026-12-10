@@ -6,10 +6,16 @@ Mise à jour : évaluation scientifique des résumés selon la fiche FAP (10ème
    Vercel redéploie tout seul. Les résumés, décisions et bourses sont conservés.
 
 2. Sur le site : Administration > Évaluation > « Importer une évaluation (JSON) »
-   et choisir le fichier evaluation-experte-FAP10-v3.json (version finale, 477 résumés).
+   et choisir le fichier evaluation-experte-FAP10-v4.json (version finale, 477 résumés).
    Cela charge la grille de la fiche FAP (8 critères notés sur 5), la règle d'équité, le bonus
    hospitalo-universitaire, les 477 évaluations (évaluateur « Expert IA (Claude) ») et 22 sessions :
-   10 sessions orales (40 communications) et 12 sessions de 14 à 23 posters (214 posters).
+   8 sessions orales de 4 communications de 15 min (32 orateurs différents) et 8 sessions de 27-28 posters (222 posters).
+   PROPOSER LE PROGRAMME (Évaluation > Sessions > « Proposer le programme du congrès ») :
+   règles réglables : 8 sessions orales × 4 communications de 15 min, un seul oral par orateur
+   (ses autres résumés retenus basculent en poster), places attribuées par score de classement puis
+   par grade (Professeur > Maître de conférences > hospitalo-universitaire), puis tous les autres
+   résumés retenus répartis à parts égales en 8 sessions posters. Titres proposés modifiables.
+   Après avoir désigné les Pr et MC (onglet Auteurs), relancez la proposition pour en tenir compte.
    Si l'ancienne évaluation (240 résumés) a été importée, la nouvelle la remplace pour l'évaluateur IA.
 
    Règle d'équité (Évaluation > Grille d'évaluation) : au plus 1 oral et 2 communications
