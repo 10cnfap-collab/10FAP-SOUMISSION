@@ -824,7 +824,8 @@ const EVAL_DEFAULT={
     {min:0,k:"refuse",label:"Insuffisant",orient:"Refus proposé"}
   ],
   ecart:15,
-  equity:{on:true,maxOral:1,maxTotal:2}
+  equity:{on:true,maxOral:1,maxTotal:2},
+  bonus:{on:true,Pr:6,MC:5,HU:2}
 };
 const AVIS={orale:{l:"Priorité orale",k:"orale"},oralposter:{l:"Oral ou poster",k:"oralposter"},poster:{l:"Poster",k:"poster"},attente:{l:"Liste d'attente",k:"attente"},refuse:{l:"Refus proposé",k:"refuse"},revision:{l:"Révision",k:"revision"}};
 const DECISIONS={orale:"Acceptation en communication orale",poster:"Acceptation en communication affichée (poster)",reserve:"Acceptation sous réserve de modifications",attente:"Proposition à placer sur liste d'attente",refus:"Refus de la proposition",reorientation:"Réorientation vers un autre axe"};
@@ -833,7 +834,7 @@ const POSTER_ITEMS=["Clarté du message scientifique principal","Possibilité de
 const APPRECIATIONS=["","Très favorable","Favorable","Peu favorable"];
 const EG=()=>{ if(!CFG.evalGrid) CFG.evalGrid=JSON.parse(JSON.stringify(EVAL_DEFAULT)); const g=CFG.evalGrid;
   if(!g.scale) g.scale=10; if(!Array.isArray(g.bands)||!g.bands.length) g.bands=[{min:g.seuilOrale??75,k:"orale",label:"Orale",orient:"Communication orale"},{min:g.seuilPoster??50,k:"poster",label:"Poster",orient:"Poster"},{min:0,k:"refuse",label:"Refus",orient:"Refus proposé"}];
-  if(!g.ecart) g.ecart=15; if(!g.equity) g.equity={on:true,maxOral:1,maxTotal:2}; return g; };
+  if(!g.ecart) g.ecart=15; if(!g.equity) g.equity={on:true,maxOral:1,maxTotal:2}; if(!g.bonus) g.bonus={on:true,Pr:6,MC:5,HU:2}; return g; };
 const crShort=c=>c.short||c.label.split(" ")[0];
 const bandOf=sc=>{ if(sc==null) return null; return [...EG().bands].sort((x,y)=>y.min-x.min).find(b=>sc>=b.min)||null; };
 const evalsOf=a=>Array.isArray(a.evals)?a.evals:[];
@@ -842,7 +843,19 @@ function evalTotal(e){ const C=EG().criteria, wsum=C.reduce((t,c)=>t+(+c.weight|
   return used?Math.round(got/wsum*1000)/10:null; }
 function scoreOf(a){ const T=evalsOf(a).map(evalTotal).filter(x=>x!=null); return T.length?Math.round(T.reduce((t,x)=>t+x,0)/T.length*10)/10:null; }
 function spread(a){ const T=evalsOf(a).map(evalTotal).filter(x=>x!=null); return T.length>1?Math.round((Math.max(...T)-Math.min(...T))*10)/10:0; }
-function suggest(a){ const b=bandOf(scoreOf(a)); return b?b.k:""; }
+/* ---- Bonus hospitalo-universitaire (auteur présentateur) ----
+   Le score scientifique (grille) ne change pas ; le score de classement = score scientifique + bonus, plafonné à 100. */
+const GRADES={Pr:"Professeur",MC:"Maître de conférences (A ou B)",HU:"Hospitalo-universitaire, autre grade ou grade non précisé"};
+const nfd=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function gradeAuto(a){ const s=nfd(a.statut_pro);
+  if(/\bprofesseur\b|^pr\b/.test(s)) return "Pr";
+  if(/conference|\bmc[ab]\b/.test(s)) return "MC";
+  if(/hospitalo|maitre[- ]assistant/.test(s)||(/^assistante? (en|de|hospitalo)/.test(s)&&!/praticien/.test(s))) return "HU";
+  return ""; }
+function gradeOf(a){ const o=(CFG.authorGrades||{})[authorKey(a)]; return o!==undefined&&o!==null?(o==="none"?"":o):gradeAuto(a); }
+function bonusOf(a){ const B=EG().bonus; return B&&B.on?(+B[gradeOf(a)]||0):0; }
+function clsOf(a){ const s=scoreOf(a); return s==null?null:Math.min(100,Math.round((s+bonusOf(a))*10)/10); }
+function suggest(a){ const b=bandOf(clsOf(a)); return b?b.k:""; }
 const avisChip=k=>k&&AVIS[k]?`<span class="chip s-${AVIS[k].k}">${AVIS[k].l}</span>`:`<span class="small">—</span>`;
 
 /* ---- nombre de soumissions par auteur ---- */
@@ -858,7 +871,7 @@ function equityMap(){ const Q=EG().equity, out={}, by={}; if(!S.data) return out
   S.data.abstracts.forEach(a=>(by[authorKey(a)]=by[authorKey(a)]||[]).push(a));
   Object.values(by).forEach(L=>{
     /* avis suggéré par le score, corrigé par le quota */
-    const ok=L.filter(a=>["orale","oralposter","poster"].includes(suggest(a))).sort((x,y)=>scoreOf(y)-scoreOf(x)||x.ref.localeCompare(y.ref));
+    const ok=L.filter(a=>["orale","oralposter","poster"].includes(suggest(a))).sort((x,y)=>clsOf(y)-clsOf(x)||x.ref.localeCompare(y.ref));
     let nO=0; ok.forEach((a,i)=>{ const k=suggest(a); let adj=k, why="", sh="";
       if(Q.on&&i>=Q.maxTotal){ adj="attente"; why="Hors quota auteur : "+(i+1)+"e résumé le mieux noté de cet auteur (maximum "+Q.maxTotal+" retenus)"; sh="Hors quota auteur ("+(i+1)+"e)"; }
       else if(Q.on&&k==="orale"&&nO>=Q.maxOral){ adj="oralposter"; why="Un oral par auteur : cet auteur a déjà un résumé mieux noté en priorité orale"; sh="Un oral par auteur"; }
@@ -945,7 +958,7 @@ function adminEval(){
 function evFiltered(){ S._eq=equityMap(); const q=(S.evQ||"").trim().toLowerCase(), f=S.evF||"all";
   return S.data.abstracts.filter(a=>(f==="all"||(f==="todo"?!evalsOf(a).length:f==="done"?evalsOf(a).length:f==="ecart"?spread(a)>=EG().ecart:f==="equite"?!!((S._eq||{})[a.ref]||{}).why:suggest(a)===f))&&(!S.evTheme||a.thematique===S.evTheme)&&
     (!q||[a.ref,a.titre,a.nom,a.prenom,a.motscles].join(" ").toLowerCase().includes(q)))
-   .sort((x,y)=>(scoreOf(y)??-1)-(scoreOf(x)??-1)||x.ref.localeCompare(y.ref)); }
+   .sort((x,y)=>(clsOf(y)??-1)-(clsOf(x)??-1)||x.ref.localeCompare(y.ref)); }
 function evNotes(){
   const L=evFiltered(), cnt=submitCounts(), eq=equityMap(), Q=EG().equity; let rank=0;
   return `<div class="toolbar"><input class="search" id="ev-q" type="search" placeholder="Rechercher : référence, titre, auteur, mot-clé…" value="${esc(S.evQ||"")}">
@@ -954,15 +967,15 @@ function evNotes(){
    <div class="toolbar"><label class="btn ghost sm" style="cursor:pointer">Importer une évaluation (JSON)<input type="file" id="ev-import" accept=".json,application/json" hidden></label>
      <button class="btn ghost sm" id="ev-bourse">Reporter les scores dans la bourse</button><button class="btn ghost sm" id="ev-csv">Exporter l'évaluation (Excel)</button>
      <span class="spacer"></span><span class="small">Évaluateur : <b>${esc(evaluator()||"non renseigné")}</b> <button class="btn text sm" id="ev-who">Changer</button></span></div>
-   <div class="table-wrap"><table class="evtable"><thead><tr><th>Rang</th><th>Réf.</th><th>Titre</th><th>Auteur (soumissions)</th>${EG().criteria.map(c=>`<th title="${esc(c.label)} · ${c.weight} %">${esc(crShort(c))}</th>`).join("")}<th>Score /100</th><th>Avis suggéré</th><th>Décision</th><th></th></tr></thead><tbody>
+   <div class="table-wrap"><table class="evtable"><thead><tr><th>Rang</th><th>Réf.</th><th>Titre</th><th>Auteur (soumissions)</th>${EG().criteria.map(c=>`<th title="${esc(c.label)} · ${c.weight} %">${esc(crShort(c))}</th>`).join("")}<th title="Score scientifique + bonus hospitalo-universitaire éventuel">Score /100</th><th>Avis suggéré</th><th>Décision</th><th></th></tr></thead><tbody>
    ${L.length?L.map(a=>{ const s=scoreOf(a), E=evalsOf(a); if(s!=null) rank++;
      const mean=id=>{ const v=E.map(e=>e.notes&&e.notes[id]).filter(x=>x!=null&&x!==""); return v.length?Math.round(v.reduce((t,x)=>t+ +x,0)/v.length*10)/10:"—"; };
      return `<tr><td>${s!=null?`<span class="rank">${rank}</span>`:""}</td><td class="mono">${esc(a.ref)}</td><td><div class="t-title">${esc(a.titre)}</div><div class="small">${esc(a.thematique)} · ${esc(a.type_travail)}</div></td>
      <td>${nameN(a,cnt)}<div class="small">${esc(a.etablissement)}</div></td>${EG().criteria.map(c=>`<td class="mono">${mean(c.id)}</td>`).join("")}
-     <td>${s!=null?`<b class="rank" style="font-size:16px">${s}</b><div class="totbar"><i style="width:${s}%"></i></div><div class="small">${E.length} évaluation${E.length>1?"s":""}${spread(a)>=EG().ecart?` · <span style="color:var(--danger)">écart ${spread(a)} : 3e expert</span>`:""}</div>`:`<span class="small">non évalué</span>`}</td>
+     <td>${s!=null?`<b class="rank" style="font-size:16px">${clsOf(a)}</b><div class="totbar"><i style="width:${clsOf(a)}%"></i></div>${bonusOf(a)?`<div class="small" title="${esc(GRADES[gradeOf(a)]||"")}">${s} + ${bonusOf(a)} (bonus ${gradeOf(a)})</div>`:""}<div class="small">${E.length} évaluation${E.length>1?"s":""}${spread(a)>=EG().ecart?` · <span style="color:var(--danger)">écart ${spread(a)} : 3e expert</span>`:""}</div>`:`<span class="small">non évalué</span>`}</td>
      <td>${Q.on&&eq[a.ref]&&eq[a.ref].why?`<s class="small" style="opacity:.6">${(AVIS[suggest(a)]||{}).l||""}</s> `+avisChip(eq[a.ref].adj)+equityNote(a,eq,1):avisChip(suggest(a))}${(()=>{ const d=[...new Set(E.map(e=>e.decision).filter(Boolean))]; return d.length?`<div class="small" style="margin-top:4px">${d.map(x=>esc((DECISIONS[x]||x).replace("Acceptation en communication ","").replace("Acceptation ","").replace("Proposition à placer sur ","").replace("de la proposition",""))).join(" / ")}</div>`:""; })()}</td><td>${chip(a.decision||"en_attente")}</td><td><button class="btn sm" data-evopen="${esc(a.ref)}">${E.some(e=>e.by.toLowerCase()===(evaluator()||"").toLowerCase())?"Modifier":"Évaluer"}</button></td></tr>`; }).join("")
      :`<tr><td colspan="${9+EG().criteria.length}" class="empty">Aucun résumé ne correspond à ces filtres.</td></tr>`}</tbody></table></div>
-   <p class="small">Score pondéré = (note ÷ ${EG().scale}) × poids du critère ; le score final est la moyenne des évaluateurs. ${Q.on?`Règle d'équité active : au plus ${Q.maxOral} oral et ${Q.maxTotal} communications retenues par auteur présentateur, ses résumés les mieux notés d'abord ; l'avis suggéré en tient compte, la note scientifique ne change pas. `:""}Le score mesure la qualité scientifique : l'attribution orale ou poster reste une décision du comité (adéquation au format, équilibre des thèmes, places disponibles), prise dans la fiche du résumé, qui envoie l'e-mail à l'auteur.</p>`; }
+   <p class="small">Score pondéré = (note ÷ ${EG().scale}) × poids du critère ; le score final est la moyenne des évaluateurs. ${EG().bonus.on?`Bonus hospitalo-universitaire de l'auteur présentateur : Professeur +${EG().bonus.Pr}, Maître de conférences +${EG().bonus.MC}, autre hospitalo-universitaire +${EG().bonus.HU} ; le classement et l'avis suggéré utilisent le score avec bonus (statut réglable dans l'onglet Auteurs). `:""}${Q.on?`Règle d'équité active : au plus ${Q.maxOral} oral et ${Q.maxTotal} communications retenues par auteur présentateur, ses résumés les mieux notés d'abord ; l'avis suggéré en tient compte, la note scientifique ne change pas. `:""}Le score mesure la qualité scientifique : l'attribution orale ou poster reste une décision du comité (adéquation au format, équilibre des thèmes, places disponibles), prise dans la fiche du résumé, qui envoie l'e-mail à l'auteur.</p>`; }
 function evSessions(){
   const mode=S.sesMode||"non_refuses", size=S.sesSize||3, cnt=submitCounts(), saved=CFG.sessions||[], byRef={}; S.data.abstracts.forEach(a=>byRef[a.ref]=a);
   const list=S.sesDraft||saved, used=new Set(list.flatMap(s=>s.refs));
@@ -981,14 +994,28 @@ function equityTable(){ const Q=EG().equity, eq=equityMap(), by={}; S.data.abstr
   if(!Q.on) return `<div class="notice">La règle d'équité entre auteurs est désactivée (onglet Grille d'évaluation).</div>`;
   return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><h3 style="font-size:17px">Équité entre auteurs</h3>
     <p class="small" style="margin:0">Règle : au plus <b>${Q.maxOral}</b> oral et <b>${Q.maxTotal}</b> communications retenues par auteur présentateur, quel que soit le nombre de résumés soumis. Pour chaque auteur, ses résumés les mieux notés sont retenus en priorité.</p>
-    ${rows.length?`<div class="table-wrap"><table><thead><tr><th>Auteur présentateur (soumissions)</th><th>Résumés classés par score</th><th>Décisions du comité</th></tr></thead><tbody>${rows.map(L=>{ const a0=L[0], o=eq[a0.ref]||{}; const S2=L.slice().sort((x,y)=>(scoreOf(y)??-1)-(scoreOf(x)??-1));
+    ${rows.length?`<div class="table-wrap"><table><thead><tr><th>Auteur présentateur (soumissions)</th><th>Résumés classés par score</th><th>Décisions du comité</th></tr></thead><tbody>${rows.map(L=>{ const a0=L[0], o=eq[a0.ref]||{}; const S2=L.slice().sort((x,y)=>(clsOf(y)??-1)-(clsOf(x)??-1));
       return `<tr><td><b>${esc(a0.prenom+" "+a0.nom)}</b> <span class="ncount multi">(${L.length})</span></td><td class="small">${S2.map(a=>{ const e=eq[a.ref]||{}; return `<button class="btn text sm" data-open="${esc(a.ref)}" style="padding:0 8px 0 0" title="${esc(a.titre)}${e.why?" — "+esc(e.why):""}">${esc(a.ref.replace(/^FAP10-/,""))}${scoreOf(a)!=null?" · "+scoreOf(a):""}${e.why?" ⚖":""}</button>`; }).join(" ")}</td>
         <td>${o.over?`<span class="chip s-refuse">Quota dépassé</span><div class="small">${o.ret} retenus dont ${o.oral} oral(s)</div>`:`<span class="small">${o.ret} retenu(s) dont ${o.oral} oral(s)</span>`}</td></tr>`; }).join("")}</tbody></table></div>`:`<p class="small">Aucun auteur ne dépasse le quota.</p>`}
     <p class="small" style="margin:0">⚖ = avis suggéré ajusté par la règle. « Quota dépassé » porte sur les décisions déjà enregistrées (Accepté – Orale / Poster). Un résumé hors quota peut être réintégré si un autre co-auteur le présente.</p></div>`; }
+function gradeTable(){ const B=EG().bonus, by={}; S.data.abstracts.forEach(a=>{ const k=authorKey(a); (by[k]=by[k]||[]).push(a); });
+  const q=nfd(S.grQ||""), L=Object.entries(by).map(([k,A])=>({k,a:A[0],n:A.length,auto:gradeAuto(A[0]),cur:(CFG.authorGrades||{})[k]}))
+    .filter(x=>x.auto||x.cur!==undefined||/hospitalo|maitre|professeur|conference|^assistant/.test(nfd(x.a.statut_pro)))
+    .filter(x=>!q||nfd(x.a.prenom+" "+x.a.nom+" "+x.a.etablissement+" "+x.a.statut_pro).includes(q))
+    .sort((x,y)=>nfd(x.a.nom).localeCompare(nfd(y.a.nom)));
+  const opt=(v,l,cur)=>`<option value="${v}"${cur===v?" selected":""}>${l}</option>`;
+  return `<details class="card" ${S.grOpen?"open":""} id="gr-card"><summary style="cursor:pointer"><b>Statut hospitalo-universitaire des auteurs présentateurs</b> <span class="small">· ${L.length} auteur(s) · bonus ${B.on?`actif (Pr +${B.Pr}, MC +${B.MC}, autre HU +${B.HU})`:"désactivé"}</span></summary>
+    <p class="small">Le formulaire de dépôt ne demande pas le grade : le statut est déduit de la mention « Hospitalo-universitaire » (bonus HU). Indiquez ici les Professeurs et Maîtres de conférences pour leur attribuer le bonus correspondant ; le choix s'applique à tous les résumés de l'auteur.</p>
+    <input class="box" id="gr-q" placeholder="Rechercher un auteur, un établissement…" value="${esc(S.grQ||"")}" style="max-width:360px;margin-bottom:8px">
+    <div class="table-wrap"><table><thead><tr><th>Auteur présentateur</th><th>Statut déclaré</th><th>Résumés</th><th>Grade retenu</th><th>Bonus</th></tr></thead><tbody>
+    ${L.map(x=>{ const cur=x.cur===undefined?"auto":x.cur; const g=x.cur===undefined?x.auto:(x.cur==="none"?"":x.cur);
+      return `<tr><td><b>${esc(x.a.prenom+" "+x.a.nom)}</b><div class="small">${esc(x.a.etablissement||"")}</div></td><td class="small">${esc(x.a.statut_pro||"")}</td><td>${x.n}</td>
+      <td><select class="box" data-grade="${esc(x.k)}" style="min-width:200px">${opt("auto","Automatique ("+(x.auto||"aucun")+")",cur)}${opt("Pr","Professeur",cur)}${opt("MC","Maître de conférences",cur)}${opt("HU","Autre hospitalo-universitaire",cur)}${opt("none","Pas de bonus",cur)}</select></td>
+      <td>${B.on&&g?"+"+(B[g]||0):"—"}</td></tr>`; }).join("")||`<tr><td colspan="5" class="empty">Aucun auteur.</td></tr>`}</tbody></table></div></details>`; }
 function evAuthors(){
   const L=authorIndex(), q=normName(S.auQ||""), byRef={}; S.data.abstracts.forEach(a=>byRef[a.ref]=a);
   const F=L.filter(x=>!q||normName(x.name).includes(q));
-  return equityTable()+`<div class="toolbar"><input class="search" id="au-q" type="search" placeholder="Rechercher un auteur…" value="${esc(S.auQ||"")}"><span class="small">${L.length} auteurs distincts · ${L.filter(x=>x.refs.length>1).length} figurent sur plusieurs résumés</span></div>
+  return equityTable()+gradeTable()+`<div class="toolbar"><input class="search" id="au-q" type="search" placeholder="Rechercher un auteur…" value="${esc(S.auQ||"")}"><span class="small">${L.length} auteurs distincts · ${L.filter(x=>x.refs.length>1).length} figurent sur plusieurs résumés</span></div>
    <div class="table-wrap"><table><thead><tr><th>Auteur (soumissions)</th><th>Auteur correspondant</th><th>Résumés</th></tr></thead><tbody>
    ${F.slice(0,400).map(x=>`<tr><td><b>${esc(x.name)}</b> <span class="ncount${x.refs.length>1?" multi":""}">(${x.refs.length})</span>${x.variants.length>1?`<div class="small">aussi écrit : ${x.variants.filter(v=>v!==x.name).slice(0,4).map(esc).join(" · ")}</div>`:""}</td><td class="small">${x.corr?x.corr+" fois":"—"}</td><td class="small">${x.refs.map(r=>`<button class="btn text sm" data-open="${esc(r)}" style="padding:0 6px 0 0" title="${esc(byRef[r]?byRef[r].titre:"")}">${esc(r)}</button>`).join(" ")}</td></tr>`).join("")||`<tr><td colspan="3" class="empty">Aucun auteur.</td></tr>`}</tbody></table></div>
    <p class="small">Le nombre entre parenthèses compte les résumés où le nom apparaît, comme auteur correspondant ou co-auteur. Les noms sont rapprochés sans tenir compte des accents ni de l'ordre prénom/nom.</p>`; }
@@ -1000,6 +1027,10 @@ function evGrid(){ const G=EG(), w=G.criteria.reduce((t,c)=>t+(+c.weight||0),0);
     <div class="card" style="background:var(--bg2,#f6f7fb);box-shadow:none;display:flex;flex-direction:column;gap:10px"><label class="opt" style="margin:0"><input type="checkbox" id="gc-eq"${G.equity.on?" checked":""}><span><b>Règle d'équité entre auteurs</b> : un auteur qui soumet beaucoup de résumés n'obtient pas plus de places que les autres. Ses résumés les mieux notés sont retenus en priorité.</span></label>
       <div class="wgrid"><div class="field"><label for="gc-eqo">Communications orales par auteur présentateur (maximum)</label><input class="box" type="number" min="1" max="10" id="gc-eqo" value="${G.equity.maxOral}"></div>
       <div class="field"><label for="gc-eqt">Communications retenues par auteur présentateur, orales et posters (maximum)</label><input class="box" type="number" min="1" max="20" id="gc-eqt" value="${G.equity.maxTotal}"></div></div></div>
+    <div class="card" style="background:var(--bg2,#f6f7fb);box-shadow:none;display:flex;flex-direction:column;gap:10px"><label class="opt" style="margin:0"><input type="checkbox" id="gc-bo"${G.bonus.on?" checked":""}><span><b>Bonus hospitalo-universitaire</b> : points ajoutés au score scientifique de l'auteur présentateur selon son grade, pour le classement et l'avis suggéré. La note scientifique reste affichée.</span></label>
+      <div class="wgrid"><div class="field"><label for="gc-bpr">Professeur (points)</label><input class="box" type="number" min="0" max="20" id="gc-bpr" value="${G.bonus.Pr}"></div>
+      <div class="field"><label for="gc-bmc">Maître de conférences A ou B (points)</label><input class="box" type="number" min="0" max="20" id="gc-bmc" value="${G.bonus.MC}"></div>
+      <div class="field"><label for="gc-bhu">Autre hospitalo-universitaire ou grade non précisé (points)</label><input class="box" type="number" min="0" max="20" id="gc-bhu" value="${G.bonus.HU}"></div></div></div>
     ${G.criteria.map((c,i)=>`<div class="crit-row"><div class="field" style="flex:1"><label for="gc-l-${i}">Critère ${i+1}</label><input class="box" id="gc-l-${i}" value="${esc(c.label)}"><textarea class="box-input" id="gc-d-${i}" rows="2" style="margin-top:6px">${esc(c.desc||"")}</textarea></div>
       <div class="field" style="width:110px"><label for="gc-w-${i}">Poids (%)</label><input class="box" type="number" min="0" max="100" id="gc-w-${i}" value="${c.weight}"><button class="btn text sm" data-gcdel="${i}" style="color:var(--danger);padding-left:0">Retirer</button></div></div>`).join("")}
     <div><button class="btn ghost sm" id="gc-add">+ Ajouter un critère</button></div>
@@ -1089,6 +1120,9 @@ function bindEvalTab(){
       S.sesDraft=list.filter(s=>s.refs.length); render(); });
   }
   if(T==="auteurs"){ $("#au-q").oninput=e=>{ S.auQ=e.target.value; clearTimeout(S._aut); S._aut=setTimeout(()=>{ render(); const q=$("#au-q"); q.focus(); q.setSelectionRange(q.value.length,q.value.length); },250); }; }
+  if(T==="auteurs"&&$("#gr-card")){ $("#gr-card").ontoggle=e=>{ S.grOpen=e.target.open; };
+    $("#gr-q").oninput=e=>{ S.grQ=e.target.value; S.grOpen=true; clearTimeout(S._grt); S._grt=setTimeout(()=>{ render(); const q=$("#gr-q"); q.focus(); q.setSelectionRange(q.value.length,q.value.length); },250); };
+    $$("[data-grade]").forEach(sl=>sl.onchange=async()=>{ CFG.authorGrades=CFG.authorGrades||{}; if(sl.value==="auto") delete CFG.authorGrades[sl.dataset.grade]; else CFG.authorGrades[sl.dataset.grade]=sl.value; S.grOpen=true; await saveCfg("Statut enregistré : le classement est recalculé."); render(); }); }
   if(T==="grille"){
     const read=()=>EG().criteria.map((c,i)=>({id:c.id,short:c.short,label:$("#gc-l-"+i).value.trim()||c.label,desc:$("#gc-d-"+i).value.trim(),weight:Math.max(0,+$("#gc-w-"+i).value||0)}));
     const readBands=()=>EG().bands.map(b=>({k:b.k,min:b.min===0?0:Math.max(0,Math.min(100,+($(`[data-bmin="${b.k}"]`)||{}).value||0)),label:($(`[data-blabel="${b.k}"]`)||{}).value||b.label,orient:($(`[data-borient="${b.k}"]`)||{}).value||b.orient}));
@@ -1096,7 +1130,7 @@ function bindEvalTab(){
     $$("[data-gcdel]").forEach(b=>b.onclick=()=>{ const C=read(); if(C.length<=1){ toast("La grille doit garder au moins un critère."); return; } C.splice(+b.dataset.gcdel,1); CFG.evalGrid.criteria=C; render(); });
     $("#gc-save").onclick=async()=>{ const C=read(), w=C.reduce((t,c)=>t+c.weight,0);
       if(w!==100){ toast("Les poids doivent totaliser 100 % (actuellement "+w+" %)."); return; }
-      CFG.evalGrid={scale:+$("#gc-scale").value||5,criteria:C,bands:readBands(),ecart:Math.max(5,+$("#gc-ecart").value||15),equity:{on:$("#gc-eq").checked,maxOral:Math.max(1,+$("#gc-eqo").value||1),maxTotal:Math.max(1,+$("#gc-eqt").value||2)}}; await saveCfg("Grille d'évaluation enregistrée. Les scores sont recalculés."); render(); };
+      CFG.evalGrid={scale:+$("#gc-scale").value||5,criteria:C,bands:readBands(),ecart:Math.max(5,+$("#gc-ecart").value||15),bonus:{on:$("#gc-bo").checked,Pr:Math.max(0,+$("#gc-bpr").value||0),MC:Math.max(0,+$("#gc-bmc").value||0),HU:Math.max(0,+$("#gc-bhu").value||0)},equity:{on:$("#gc-eq").checked,maxOral:Math.max(1,+$("#gc-eqo").value||1),maxTotal:Math.max(1,+$("#gc-eqt").value||2)}}; await saveCfg("Grille d'évaluation enregistrée. Les scores sont recalculés."); render(); };
     $("#gc-reset").onclick=()=>{ CFG.evalGrid=JSON.parse(JSON.stringify(EVAL_DEFAULT)); render(); toast("Grille par défaut chargée : cliquez sur Enregistrer pour la conserver."); };
   }
 }
@@ -1108,18 +1142,19 @@ async function importEvalFile(f){
   const evs=Array.isArray(j)?j:(j.evaluations||[]);
   if(j.grid&&Array.isArray(j.grid.criteria)&&j.grid.criteria.length){ CFG.evalGrid=JSON.parse(JSON.stringify({...EVAL_DEFAULT,...j.grid})); }
   let msg=[];
-  if(evs.length){ const r=await API.adminEvalImport(S.token,evs); r.updated.forEach(u=>Object.assign(S.data.abstracts.find(x=>x.ref===u.ref)||{},u)); msg.push(r.updated.length+" évaluation(s) importée(s)"+(r.missing.length?" · références introuvables : "+r.missing.slice(0,8).join(", "):"")); }
+  if(evs.length){ const r={updated:[],missing:[]}; for(let i=0;i<evs.length;i+=80){ toast("Import des évaluations… "+Math.min(evs.length,i+80)+" / "+evs.length,60000); const p=await API.adminEvalImport(S.token,evs.slice(i,i+80)); r.updated.push(...p.updated); r.missing.push(...p.missing); } r.updated.forEach(u=>Object.assign(S.data.abstracts.find(x=>x.ref===u.ref)||{},u)); msg.push(r.updated.length+" évaluation(s) importée(s)"+(r.missing.length?" · références introuvables : "+r.missing.slice(0,8).join(", "):"")); }
   if(Array.isArray(j.sessions)&&j.sessions.length){ CFG.sessions=j.sessions.map((s,k)=>({id:s.id||"SE"+String(k+1).padStart(2,"0"),name:String(s.name||"Session "+(k+1)).slice(0,200),theme:s.theme||"",refs:(s.refs||[]).map(String),note:s.note||"",format:s.format||"",coh:s.coh??null})); msg.push(CFG.sessions.length+" session(s) proposée(s)"); }
-  if(j.grid||j.sessions) await saveCfg();
+  if(j.authorGrades&&typeof j.authorGrades==="object") CFG.authorGrades={...(CFG.authorGrades||{}),...j.authorGrades};
+  if(j.grid||j.sessions||j.authorGrades) await saveCfg();
   render(); toast(msg.join(" · ")||"Aucune donnée reconnue dans le fichier.",9000); }
 function csvDownload(name,rows){ const cell=v=>'"'+String(v??"").replace(/"/g,'""')+'"'; const blob=new Blob(["﻿"+rows.map(r=>r.map(cell).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"});
   const u=URL.createObjectURL(blob), l=document.createElement("a"); l.href=u; l.download=name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); }
 function exportEvalCSV(){ const C=EG().criteria, cnt=submitCounts(); let rank=0;
-  const L=[...S.data.abstracts].sort((x,y)=>(scoreOf(y)??-1)-(scoreOf(x)??-1));
-  csvDownload("evaluation-resumes-fap-"+new Date().toISOString().slice(0,10)+".csv",[["Rang","Référence","Titre","Thématique","Auteur correspondant","Nb de soumissions de l'auteur","Établissement",...C.map(c=>c.label+" (/"+EG().scale+")"),"Score /100","Appréciation","Orientation indicative","Nb d'évaluations","Évaluateurs","Écart entre évaluateurs","Avis final proposé","Confiance","Potentiel oral","Potentiel poster","Points forts","Points faibles","Améliorations","Commentaires","Décision actuelle"]]
+  const L=[...S.data.abstracts].sort((x,y)=>(clsOf(y)??-1)-(clsOf(x)??-1));
+  csvDownload("evaluation-resumes-fap-"+new Date().toISOString().slice(0,10)+".csv",[["Rang","Référence","Titre","Thématique","Auteur correspondant","Nb de soumissions de l'auteur","Établissement",...C.map(c=>c.label+" (/"+EG().scale+")"),"Score scientifique /100","Statut hospitalo-universitaire","Bonus","Score de classement /100","Appréciation","Orientation indicative","Nb d'évaluations","Évaluateurs","Écart entre évaluateurs","Avis final proposé","Confiance","Potentiel oral","Potentiel poster","Points forts","Points faibles","Améliorations","Commentaires","Décision actuelle"]]
     .concat(L.map(a=>{ const E=evalsOf(a), s=scoreOf(a); const m=id=>{ const v=E.map(e=>e.notes[id]).filter(x=>x!=null); return v.length?Math.round(v.reduce((t,x)=>t+ +x,0)/v.length*10)/10:""; };
-      const b=bandOf(s), J=(f,lab)=>E.map(e=>{ const v=typeof f==="function"?f(e):e[f]; return v?(E.length>1?e.by+" : ":"")+v:""; }).filter(Boolean).join(" | ");
-      return [s!=null?++rank:"",a.ref,a.titre,a.thematique,a.prenom+" "+a.nom,cnt[authorKey(a)]||1,a.etablissement,...C.map(c=>m(c.id)),s??"",b?b.label:"",b?b.orient:"",E.length,E.map(e=>e.by).join(", "),E.length>1?spread(a):"",J(e=>DECISIONS[e.decision]||e.decision),J("confiance"),J("oralApp"),J("posterApp"),J("forts"),J("faibles"),J("ameliorations"),J("commentaire"),(STATUS[a.decision]||STATUS.en_attente).label]; })));
+      const b=bandOf(clsOf(a)), J=(f,lab)=>E.map(e=>{ const v=typeof f==="function"?f(e):e[f]; return v?(E.length>1?e.by+" : ":"")+v:""; }).filter(Boolean).join(" | ");
+      return [s!=null?++rank:"",a.ref,a.titre,a.thematique,a.prenom+" "+a.nom,cnt[authorKey(a)]||1,a.etablissement,...C.map(c=>m(c.id)),s??"",GRADES[gradeOf(a)]||"",bonusOf(a)||"",clsOf(a)??"",b?b.label:"",b?b.orient:"",E.length,E.map(e=>e.by).join(", "),E.length>1?spread(a):"",J(e=>DECISIONS[e.decision]||e.decision),J("confiance"),J("oralApp"),J("posterApp"),J("forts"),J("faibles"),J("ameliorations"),J("commentaire"),(STATUS[a.decision]||STATUS.en_attente).label]; })));
   toast("Évaluation exportée."); }
 function exportSessionsCSV(){ const list=S.sesDraft||CFG.sessions||[], byRef={}, cnt=submitCounts(); S.data.abstracts.forEach(a=>byRef[a.ref]=a);
   const rows=[["Session","Nom de la session","Thématique","Ordre","Référence","Titre","Orateur","Nb de soumissions de l'orateur","Établissement","Score /100","Décision"]];
@@ -1233,7 +1268,7 @@ function drawerHTML(a){
       <dt>Statut</dt><dd>${esc(a.statut_pro)}</dd><dt>Établissement</dt><dd>${esc(a.etablissement)}</dd><dt>Wilaya</dt><dd>${esc(a.wilaya)}</dd><dt>Souhait</dt><dd>${esc(a.mode)}</dd>
       <dt>Conflits d'intérêts</dt><dd>${esc(a.conflits)}</dd><dt>Reçu le</dt><dd>${esc(fmtDate(a.date))}</dd>${a.modifie?`<dt>Modifié le</dt><dd>${esc(fmtDate(a.modifie))}</dd>`:""}${a.date_decision?`<dt>Dernière décision</dt><dd>${esc(fmtDate(a.date_decision))}${a.notifie?" · auteur notifié":""}</dd>`:""}</dl></div>
     ${a.bourse==="Oui"?drawerBourse(a):""}
-    <div class="card row" style="gap:10px"><span class="q-label" style="font-size:15px;margin:0">Évaluation scientifique</span>${scoreOf(a)!=null?`<b class="rank">${scoreOf(a)}</b><span class="small">/100 · ${evalsOf(a).length} évaluation(s) · avis suggéré</span>${avisChip((equityMap()[a.ref]||{}).adj||suggest(a))}${equityNote(a)}`:`<span class="small">non évalué</span>`}<span class="spacer"></span><button class="btn ghost sm" id="d-eval">Évaluer</button></div>
+    <div class="card row" style="gap:10px"><span class="q-label" style="font-size:15px;margin:0">Évaluation scientifique</span>${scoreOf(a)!=null?`<b class="rank">${clsOf(a)}</b><span class="small">/100${bonusOf(a)?` (scientifique ${scoreOf(a)} + bonus ${gradeOf(a)} ${bonusOf(a)})`:""} · ${evalsOf(a).length} évaluation(s) · avis suggéré</span>${avisChip((equityMap()[a.ref]||{}).adj||suggest(a))}${equityNote(a)}`:`<span class="small">non évalué</span>`}<span class="spacer"></span><button class="btn ghost sm" id="d-eval">Évaluer</button></div>
     <div class="card"><span class="q-label">Statut de la soumission</span>
       ${(()=>{ const Q=EG().equity; if(!Q.on) return ""; const k=authorKey(a), o=S.data.abstracts.filter(x=>x.ref!==a.ref&&authorKey(x)===k&&RETAINED.has(x.decision)), nO=o.filter(x=>x.decision==="orale").length;
         return o.length?`<div class="notice${o.length>=Q.maxTotal||nO>=Q.maxOral?" warn":""}" style="margin-top:8px">⚖ Cet auteur a déjà ${o.length} autre(s) résumé(s) retenu(s), dont ${nO} à l'oral (${o.map(x=>esc(x.ref)).join(", ")}). Règle d'équité : ${Q.maxOral} oral et ${Q.maxTotal} communications retenues au maximum par auteur.</div>`:""; })()}

@@ -6,14 +6,22 @@ Mise à jour : évaluation scientifique des résumés selon la fiche FAP (10ème
    Vercel redéploie tout seul. Les résumés, décisions et bourses sont conservés.
 
 2. Sur le site : Administration > Évaluation > « Importer une évaluation (JSON) »
-   et choisir le fichier evaluation-experte-FAP10.json.
-   Cela charge la grille de la fiche FAP (8 critères notés sur 5), la règle d'équité entre auteurs,
-   les 240 évaluations (évaluateur « Expert IA (Claude) ») et 14 sessions :
-   8 sessions orales de 3 à 5 communications et 6 sessions de 15 à 20 posters.
+   et choisir le fichier evaluation-experte-FAP10-v3.json (version finale, 477 résumés).
+   Cela charge la grille de la fiche FAP (8 critères notés sur 5), la règle d'équité, le bonus
+   hospitalo-universitaire, les 477 évaluations (évaluateur « Expert IA (Claude) ») et 22 sessions :
+   10 sessions orales (40 communications) et 12 sessions de 14 à 23 posters (214 posters).
+   Si l'ancienne évaluation (240 résumés) a été importée, la nouvelle la remplace pour l'évaluateur IA.
 
-   Règle d'équité (réglable dans Évaluation > Grille d'évaluation) : au plus 1 oral et 2 communications
-   retenues par auteur présentateur ; ses résumés les mieux notés passent en premier.
-   Le contrôle par auteur est dans Évaluation > Auteurs.
+   Règle d'équité (Évaluation > Grille d'évaluation) : au plus 1 oral et 2 communications
+   retenues par auteur présentateur ; ses résumés les mieux classés passent en premier.
+
+   Bonus hospitalo-universitaire (Évaluation > Grille d'évaluation) : Professeur +6, Maître de
+   conférences +5, autre hospitalo-universitaire +2 points, ajoutés au score scientifique de l'auteur
+   présentateur. Le classement et l'avis suggéré utilisent « score scientifique + bonus » ; la note
+   scientifique reste affichée à côté (ex. « 78 + 6 (bonus Pr) »).
+   Le formulaire de dépôt ne demande pas le grade : la mention « Hospitalo-universitaire » donne le bonus HU.
+   Pour les Professeurs et Maîtres de conférences : Évaluation > Auteurs > « Statut hospitalo-universitaire
+   des auteurs présentateurs », choisir le grade dans la liste ; le classement est recalculé aussitôt.
 
 3. Les membres du comité ajoutent ensuite leurs propres évaluations (bouton Évaluer) :
    la fiche prévoit deux évaluations indépendantes par résumé, et un 3e expert si l'écart dépasse 15 points.

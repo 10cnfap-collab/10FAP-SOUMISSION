@@ -445,9 +445,30 @@ async function programmeSessions(ctx, key) {
   return (Array.isArray(c.sessions) ? c.sessions : []).map(s => ({ id: s.id, name: s.name, theme: s.theme || '', format: sessFormat(s), refs: s.refs || [] }));
 }
 
+
+/* Inscription au congrès : un communicant prouve qu'il est l'auteur correspondant (référence + e-mail du dépôt). */
+async function programmeRegLookup(ctx, key, ref, email) {
+  linkAuth(key); await rateLimit(ctx, 'lkr', 300, 600);
+  const r = normRef(ref), e = clean(email, 160).toLowerCase();
+  const a = r ? await hGet(K.abs, r) : null;
+  if (!a || String(a.email || '').toLowerCase() !== e) fail('Référence ou adresse e-mail incorrecte : indiquez la référence de votre résumé (ex. FAP10-0078) et l\'adresse e-mail utilisée lors du dépôt.');
+  if (!['orale', 'poster'].includes(a.decision)) fail('Le résumé ' + r + ' n\'est pas (encore) accepté par le comité scientifique : inscrivez-vous comme participant, sans référence.');
+  return { ref: r, titre: a.titre, decision: a.decision, bourse: a.bourse_statut === 'retenu',
+    prenom: a.prenom, nom: a.nom, email: a.email, tel: a.tel, statut_pro: a.statut_pro, etablissement: a.etablissement, wilaya: a.wilaya };
+}
+/* Envoi d'un e-mail pour la plateforme du programme (badge d'inscription), avec la configuration e-mail de ce site. */
+async function programmeMail(ctx, key, to, subject, text) {
+  linkAuth(key); await rateLimit(ctx, 'lkm', 200, 3600);
+  const t = clean(to, 160).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(t)) fail('Adresse e-mail invalide.');
+  const c = await cfg();
+  try { await sendMail(ctx, t, clean(subject, 200), String(text || '').slice(0, 5000), c); } catch (e) { fail(explainMail(e)); }
+  return true;
+}
+
 const ACTIONS = { getPublicConfig, submitAbstract, getStatus, sendContact, adminLogin, adminData,
   adminSaveSettings, adminDecide, adminSendMail, adminMarkRead, adminReply, adminTestMail, adminUpdateAbstract, adminDeleteAbstract, adminBourseSave,
-  adminEvalSave, adminEvalDelete, adminEvalImport, programmeLookup, programmeSessions };
+  adminEvalSave, adminEvalDelete, adminEvalImport, programmeLookup, programmeSessions, programmeRegLookup, programmeMail };
 
 /* ---------------- Handler Vercel ---------------- */
 module.exports = async (req, res) => {
