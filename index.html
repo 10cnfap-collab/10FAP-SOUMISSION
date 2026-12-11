@@ -1201,7 +1201,9 @@ async function importEvalFile(f){
   const evs=Array.isArray(j)?j:(j.evaluations||[]);
   if(j.grid&&Array.isArray(j.grid.criteria)&&j.grid.criteria.length){ CFG.evalGrid=JSON.parse(JSON.stringify({...EVAL_DEFAULT,...j.grid})); }
   let msg=[];
-  if(evs.length){ const r={updated:[],missing:[]}; for(let i=0;i<evs.length;i+=80){ toast("Import des évaluations… "+Math.min(evs.length,i+80)+" / "+evs.length,60000); const p=await API.adminEvalImport(S.token,evs.slice(i,i+80)); r.updated.push(...p.updated); r.missing.push(...p.missing); } r.updated.forEach(u=>Object.assign(S.data.abstracts.find(x=>x.ref===u.ref)||{},u)); msg.push(r.updated.length+" évaluation(s) importée(s)"+(r.missing.length?" · références introuvables : "+r.missing.slice(0,8).join(", "):"")); }
+  if(evs.length){ const r={updated:[],missing:[]}; const N=50; for(let i=0;i<evs.length;i+=N){ toast("Import des évaluations… "+Math.min(evs.length,i+N)+" / "+evs.length,60000); let p, k=0;
+      while(true){ try{ p=await API.adminEvalImport(S.token,evs.slice(i,i+N)); break; }catch(err){ if(++k>=3) throw new Error("Import interrompu après "+r.updated.length+" / "+evs.length+" évaluations ("+err.message+"). Relancez l'import du même fichier : il complète sans créer de doublon."); await new Promise(z=>setTimeout(z,1500)); } }
+      r.updated.push(...p.updated); r.missing.push(...p.missing); } r.updated.forEach(u=>Object.assign(S.data.abstracts.find(x=>x.ref===u.ref)||{},u)); msg.push(r.updated.length+" évaluation(s) importée(s)"+(r.missing.length?" · références introuvables : "+r.missing.slice(0,8).join(", "):"")); }
   if(Array.isArray(j.sessions)&&j.sessions.length){ CFG.sessions=j.sessions.map((s,k)=>({id:s.id||"SE"+String(k+1).padStart(2,"0"),name:String(s.name||"Session "+(k+1)).slice(0,200),theme:s.theme||"",refs:(s.refs||[]).map(String),note:s.note||"",format:s.format||"",coh:s.coh??null})); msg.push(CFG.sessions.length+" session(s) proposée(s)"); }
   if(j.authorGrades&&typeof j.authorGrades==="object") CFG.authorGrades={...(CFG.authorGrades||{}),...j.authorGrades};
   if(j.grid||j.sessions||j.authorGrades) await saveCfg();

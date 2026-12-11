@@ -356,14 +356,18 @@ async function adminEvalImport(ctx, token, list) {
   if (!Array.isArray(list) || !list.length) fail('Aucune évaluation dans le fichier.');
   if (list.length > 2000) fail('Fichier trop volumineux (2000 évaluations au maximum).');
   const out = [], missing = [];
+  /* 2 appels à la base par lot (lecture groupée puis écriture groupée) : rapide, sans risque de délai dépassé */
+  const refs = [...new Set(list.map(ev => String(ev && ev.ref || '').trim().toUpperCase()).filter(Boolean))];
+  const raw = refs.length ? ((await db().hmget(K.abs, ...refs)) || {}) : {};
+  const byRef = {}; refs.forEach((r, i) => { const v = parse(Array.isArray(raw) ? raw[i] : raw[r]); if (v) byRef[r] = v; });
   for (const ev of list) {
     const ref = String(ev && ev.ref || '').trim().toUpperCase();
-    const a = ref && await hGet(K.abs, ref);
+    const a = byRef[ref];
     if (!a) { missing.push(ref || '?'); continue; }
     upsertEval(a, cleanEval(ev));
-    await hSet(K.abs, ref, a);
-    out.push(a);
+    if (!out.includes(a)) out.push(a);
   }
+  if (out.length) { const h = {}; out.forEach(a => { h[a.ref] = JSON.stringify(a); }); await db().hset(K.abs, h); }
   return { updated: out, missing };
 }
 async function adminDeleteAbstract(ctx, token, ref) {
