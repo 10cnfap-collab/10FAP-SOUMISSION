@@ -1006,7 +1006,9 @@ function nameGroup(list,V,sim,g){ const c={}; g.forEach(i=>Object.entries(V[i]).
   return {theme:th,name:phrase?thShort+" : "+phrase.replace(/-/g," "):thShort,coh:Math.round(Math.min(1,coh)*100)}; }
 /* ---- Proposition du programme : sessions orales de N communications, un oral par orateur, posters répartis en K sessions ---- */
 const GRADE_RANK={Pr:3,MC:2,HU:1};
-function retainedPool(){ const Q=EG().equity, eq=equityMap(), byA={}, out=[];
+const isDoublon=a=>evalsOf(a).some(e=>e.doublon);
+function retainedPool(all){ const Q=EG().equity, eq=equityMap(), byA={}, out=[];
+  if(all) return S.data.abstracts.filter(a=>(a.decision||"")!=="refuse"&&!isDoublon(a));
   S.data.abstracts.forEach(a=>{ const d=a.decision||"en_attente"; let st="";
     if(d==="orale"||d==="poster") st="comite";
     else if(d!=="refuse"){ const E=evalsOf(a).map(e=>e.decision).filter(Boolean);
@@ -1018,8 +1020,8 @@ function retainedPool(){ const Q=EG().equity, eq=equityMap(), byA={}, out=[];
   return out; }
 function oralWish(a){ if(a.decision==="orale") return 3; if(a.decision==="poster") return -1;
   const E=evalsOf(a); if(E.some(e=>e.decision==="orale")) return 2; if(E.some(e=>e.oralApp==="Très favorable"||e.oralApp==="Favorable")) return 1; return 0; }
-function proposeProgramme(o){ const pool=retainedPool(), nO=o.nOral*o.perOral;
-  const rank=pool.filter(a=>oralWish(a)>=0&&clsOf(a)!=null).sort((x,y)=>(oralWish(y)===3)-(oralWish(x)===3)||(clsOf(y)-clsOf(x))||((GRADE_RANK[gradeOf(y)]||0)-(GRADE_RANK[gradeOf(x)]||0))||(scoreOf(y)-scoreOf(x))||(oralWish(y)-oralWish(x))||x.ref.localeCompare(y.ref));
+function proposeProgramme(o){ const pool=retainedPool(o.all), nO=o.nOral*o.perOral;
+  const rank=pool.filter(a=>(o.all?a.decision!=="poster":oralWish(a)>=0)&&clsOf(a)!=null).sort((x,y)=>(oralWish(y)===3)-(oralWish(x)===3)||(clsOf(y)-clsOf(x))||((GRADE_RANK[gradeOf(y)]||0)-(GRADE_RANK[gradeOf(x)]||0))||(scoreOf(y)-scoreOf(x))||(oralWish(y)-oralWish(x))||x.ref.localeCompare(y.ref));
   const orals=[], seen=new Set(), bascule=[];
   rank.forEach(a=>{ const k=authorKey(a); if(orals.length<nO&&!seen.has(k)){ orals.push(a); seen.add(k); } });
   const oset=new Set(orals.map(a=>a.ref));
@@ -1079,16 +1081,17 @@ function evNotes(){
      <td>${Q.on&&eq[a.ref]&&eq[a.ref].why?`<s class="small" style="opacity:.6">${(AVIS[suggest(a)]||{}).l||""}</s> `+avisChip(eq[a.ref].adj)+equityNote(a,eq,1):avisChip(suggest(a))}${(()=>{ const d=[...new Set(E.map(e=>e.decision).filter(Boolean))]; return d.length?`<div class="small" style="margin-top:4px">${d.map(x=>esc((DECISIONS[x]||x).replace("Acceptation en communication ","").replace("Acceptation ","").replace("Proposition à placer sur ","").replace("de la proposition",""))).join(" / ")}</div>`:""; })()}</td><td>${chip(a.decision||"en_attente")}</td><td><button class="btn sm" data-evopen="${esc(a.ref)}">${E.some(e=>e.by.toLowerCase()===(evaluator()||"").toLowerCase())?"Modifier":"Évaluer"}</button></td></tr>`; }).join("")
      :`<tr><td colspan="${9+EG().criteria.length}" class="empty">Aucun résumé ne correspond à ces filtres.</td></tr>`}</tbody></table></div>
    <p class="small">Score pondéré = (note ÷ ${EG().scale}) × poids du critère ; le score final est la moyenne des évaluateurs. ${EG().bonus.on?`Bonus hospitalo-universitaire de l'auteur présentateur : Professeur +${EG().bonus.Pr}, Maître de conférences +${EG().bonus.MC}, autre hospitalo-universitaire +${EG().bonus.HU} ; le classement et l'avis suggéré utilisent le score avec bonus (statut réglable dans l'onglet Auteurs). `:""}${Q.on?`Règle d'équité active : au plus ${Q.maxOral} oral et ${Q.maxTotal} communications retenues par auteur présentateur, ses résumés les mieux notés d'abord ; l'avis suggéré en tient compte, la note scientifique ne change pas. `:""}Le score mesure la qualité scientifique : l'attribution orale ou poster reste une décision du comité (adéquation au format, équilibre des thèmes, places disponibles), prise dans la fiche du résumé, qui envoie l'e-mail à l'auteur.</p>`; }
-function evSessions(){ S.pg=S.pg||{nOral:8,perOral:4,dur:15,nPoster:8};
+function evSessions(){ S.pg=S.pg||{nOral:12,perOral:4,dur:15,nPoster:12,all:true};
   const mode=S.sesMode||"non_refuses", size=S.sesSize||3, cnt=submitCounts(), saved=CFG.sessions||[], byRef={}; S.data.abstracts.forEach(a=>byRef[a.ref]=a);
   const list=S.sesDraft||saved, used=new Set(list.flatMap(s=>s.refs));
   return `<div class="card" style="display:flex;flex-direction:column;gap:12px"><h3 style="font-size:17px">Proposer le programme du congrès</h3>
-     <p class="small" style="margin:0">Sessions orales de communications à thème commun, <b>un seul oral par orateur</b> (ses autres résumés retenus basculent en poster), places attribuées par score de classement puis par grade (Professeur, Maître de conférences, hospitalo-universitaire). Tous les autres résumés retenus, y compris les orales basculées, sont répartis à parts égales entre les sessions posters.</p>
+     <p class="small" style="margin:0">Sessions orales de communications à thème commun, <b>un seul oral par orateur</b> (ses autres résumés retenus basculent en poster), places attribuées par score de classement puis par grade (Professeur, Maître de conférences, hospitalo-universitaire). Tous les autres résumés, y compris les orales basculées, sont répartis à parts égales entre les sessions posters, regroupés par proximité de contenu.</p>
      <div class="wgrid"><div class="field"><label for="pg-no">Sessions orales</label><input class="box" type="number" min="1" max="30" id="pg-no" value="${S.pg.nOral}"></div>
        <div class="field"><label for="pg-po">Communications par session orale</label><input class="box" type="number" min="1" max="10" id="pg-po" value="${S.pg.perOral}"></div>
        <div class="field"><label for="pg-du">Durée d'une communication (min)</label><input class="box" type="number" min="5" max="60" id="pg-du" value="${S.pg.dur}"></div>
        <div class="field"><label for="pg-np">Sessions posters</label><input class="box" type="number" min="1" max="40" id="pg-np" value="${S.pg.nPoster}"></div></div>
-     <div class="row"><button class="btn" id="pg-go">Proposer le programme (${S.pg.nOral} × ${S.pg.perOral} orales + ${S.pg.nPoster} sessions posters)</button>${S.sesDraft?`<button class="btn" id="pg-save" style="background:var(--ok)">Enregistrer ces sessions</button><button class="btn ghost" id="pg-cancel">Annuler</button>`:""}${(S.sesDraft||CFG.sessions||[]).length?`<button class="btn ghost" id="pg-csv">Exporter (Excel)</button>`:""}<span class="small">Résumés retenus pris en compte : ${retainedPool().length}</span></div>
+     <label class="opt" style="margin:0"><input type="checkbox" id="pg-all"${S.pg.all?" checked":""}><span><b>Pas de refus</b> : tous les résumés non retenus à l'oral passent en poster (seuls les doublons signalés par l'évaluation sont écartés). Décoché : seuls les résumés retenus par l'évaluation sont placés.</span></label>
+     <div class="row"><button class="btn" id="pg-go">Proposer le programme (${S.pg.nOral} × ${S.pg.perOral} orales + ${S.pg.nPoster} sessions posters)</button>${S.sesDraft?`<button class="btn" id="pg-save" style="background:var(--ok)">Enregistrer ces sessions</button><button class="btn ghost" id="pg-cancel">Annuler</button>`:""}${(S.sesDraft||CFG.sessions||[]).length?`<button class="btn ghost" id="pg-csv">Exporter (Excel)</button>`:""}<span class="small">Résumés pris en compte : ${retainedPool(S.pg.all).length}</span></div>
      ${S.pgInfo?`<div class="notice">${S.pgInfo.orals} communications orales et ${S.pgInfo.posters} posters répartis.${S.pgInfo.manque?` Il manque ${S.pgInfo.manque} orateur(s) distinct(s) pour remplir toutes les sessions orales.`:""}${S.pgInfo.bascule.length?` ${S.pgInfo.bascule.length} résumé(s) proposé(s) à l'oral basculent en poster (orateur déjà retenu ou places épuisées) : ${S.pgInfo.bascule.map(r=>esc(r.replace(/^FAP10-/,""))).join(", ")}.`:""} Enregistrez les sessions, puis reportez les décisions (orale / poster) dans la fiche de chaque résumé.</div>`:""}</div>
    <details class="card"><summary style="cursor:pointer"><b>Autre regroupement (libre)</b></summary><div style="display:flex;flex-direction:column;gap:12px;margin-top:10px">
      <p class="small" style="margin:0">Pour les posters, choisissez « Acceptés en poster » et 20 résumés par session. Les résumés sont rapprochés d'après leur titre, leurs mots-clés et leur texte, en priorité à l'intérieur de la même thématique. Chaque session reçoit un nom proposé, modifiable avant l'enregistrement.</p>
@@ -1222,6 +1225,7 @@ function bindEvalTab(){
     $("#ses-mode").onchange=e=>{ S.sesMode=e.target.value; render(); }; $("#ses-size").onchange=e=>{ S.sesSize=+e.target.value; render(); };
     $("#ses-go").onclick=()=>{ const pool=sessionPool(S.sesMode||"non_refuses"); if(pool.length<2){ toast("Pas assez de résumés à regrouper."); return; } S.sesDraft=proposeSessions(pool,S.sesSize||3); render(); toast(S.sesDraft.length+" sessions proposées. Vérifiez les noms puis enregistrez."); };
     $("#ses-cancel")&&($("#ses-cancel").onclick=()=>{ S.sesDraft=null; S.pgInfo=null; render(); });
+    $("#pg-all")&&($("#pg-all").onchange=e=>{ S.pg.all=e.target.checked; render(); });
     [["#pg-no","nOral"],["#pg-po","perOral"],["#pg-du","dur"],["#pg-np","nPoster"]].forEach(([id,k])=>$(id).onchange=e=>{ S.pg[k]=Math.max(1,+e.target.value||1); render(); });
     $("#pg-save")&&($("#pg-save").onclick=()=>$("#ses-save").click()); $("#pg-cancel")&&($("#pg-cancel").onclick=()=>$("#ses-cancel").click()); $("#pg-csv")&&($("#pg-csv").onclick=exportSessionsCSV);
     $("#pg-go").onclick=()=>{ const r=proposeProgramme(S.pg); if(!r.sessions.length){ toast("Aucun résumé retenu : importez ou saisissez d'abord les évaluations."); return; } S.sesDraft=r.sessions; S.pgInfo=r.info; render(); toast(r.sessions.length+" sessions proposées."); };

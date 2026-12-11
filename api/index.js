@@ -349,7 +349,8 @@ function cleanEval(ev) {
     oral: four(ev.oral), poster: four(ev.poster), oralApp: pick(ev.oralApp, APP), posterApp: pick(ev.posterApp, APP),
     forts: clean(ev.forts, 2000), faibles: clean(ev.faibles, 2000), ameliorations: clean(ev.ameliorations, 2000),
     decision: pick(ev.decision, ['orale', 'poster', 'reserve', 'attente', 'refus', 'reorientation']),
-    confiance: pick(ev.confiance, ['Élevé', 'Moyen', 'Faible']), conflit: pick(ev.conflit, ['Aucun', 'Potentiel']) || 'Aucun' };
+    confiance: pick(ev.confiance, ['Élevé', 'Moyen', 'Faible']), conflit: pick(ev.conflit, ['Aucun', 'Potentiel']) || 'Aucun',
+    doublon: clean(ev.doublon, 20).toUpperCase(), equite: clean(ev.equite, 300) };
 }
 function upsertEval(a, e) {
   const L = Array.isArray(a.evals) ? a.evals.filter(x => String(x.by).toLowerCase() !== e.by.toLowerCase()) : [];
