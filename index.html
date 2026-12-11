@@ -135,6 +135,9 @@ textarea.line-input{resize:vertical;min-height:84px;line-height:1.55}
 /* admin shell */
 .ahead{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .atabs{border-bottom:1px solid var(--line)}
+.bulkbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 14px;margin:0 0 10px;border:1px solid var(--line);border-radius:12px;background:var(--card,#fff)}
+.th-sort{all:unset;cursor:pointer;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;white-space:nowrap}.th-sort:hover{color:var(--accent)}.th-sort:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.th-f{display:block;margin-top:6px;font:inherit;font-size:12px;text-transform:none;letter-spacing:0;padding:3px 4px;border:1px solid var(--line);border-radius:6px;background:var(--card,#fff);color:inherit;max-width:150px}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .search{flex:1;min-width:200px;border:1px solid var(--line);border-radius:6px;padding:9px 12px;background:var(--card)}
 .fchips{display:flex;gap:6px;flex-wrap:wrap}
@@ -408,6 +411,7 @@ const fmtDay=d=>d.toLocaleDateString("fr-FR",{day:"numeric",month:"short"});
 const deadlineLabel=c=>{ const d=new Date(c.deadline); return isNaN(d)?c.deadline:d.toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"})+" à "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}).replace(":","h"); };
 const isOpen=c=> c.submissionMode==="open" ? true : c.submissionMode==="closed" ? false : Date.now()<=new Date(c.deadline).getTime();
 const chip=s=>`<span class="chip s-${esc(s)}">${esc((STATUS[s]||STATUS.en_attente).label)}</span>`;
+const chipS=s=>`<span class="chip s-${esc(s)}" title="${esc((STATUS[s]||STATUS.en_attente).label)}">${esc((STATUS[s]||STATUS.en_attente).short)}</span>`;
 const WA_ICON='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2A6.7 6.7 0 0 0 2.2 11.3L1.3 14.7l3.5-.9A6.7 6.7 0 1 0 8 1.2zm3.9 9.4c-.2.5-1 .9-1.4 1-.4 0-.8.2-2.6-.5-2.2-.9-3.6-3.1-3.7-3.3-.1-.1-.9-1.2-.9-2.3s.6-1.6.8-1.8c.2-.2.4-.3.6-.3h.4c.1 0 .3 0 .5.4l.7 1.6c.1.1.1.3 0 .4l-.3.4-.3.4c-.1.1-.2.3-.1.5.2.3.7 1.1 1.4 1.8.9.8 1.7 1.1 2 1.2.2.1.4.1.5-.1l.7-.8c.2-.2.3-.2.5-.1l1.5.7c.2.1.4.2.4.3.1.1.1.5-.1 1z"/></svg>';
 function waNumber(t){ let d=String(t||"").replace(/\D/g,""); if(d.startsWith("00")) d=d.slice(2); if(d.startsWith("0")) d="213"+d.slice(1); if(d.length===9) d="213"+d; return d; }
 function waBadge(a){ if(a.whatsapp==="Oui") return `<a class="wa" href="https://wa.me/${waNumber(a.tel)}" target="_blank" rel="noopener" title="Ouvrir WhatsApp">${WA_ICON}WhatsApp</a>`; if(a.whatsapp==="Non") return `<span class="wa no">Pas de WhatsApp</span>`; return ""; }
@@ -477,6 +481,9 @@ const LocalAPI={
   async adminData(){ return {abstracts:store.get(LK.abs,[]),messages:store.get(LK.msg,[]),log:store.get(LK.log,[]),settings:store.get(LK.cfg,null),sheetUrl:"",quota:null}; },
   async adminSaveSettings(t,c){ store.set(LK.cfg,c); return true; },
   async adminDecide(t,ref,decision,commentaire,note,mail){ const L=store.get(LK.abs,[]); const a=L.find(x=>x.ref===ref); Object.assign(a,{decision,commentaire,note_interne:note,date_decision:new Date().toISOString()}); if(mail) a.notifie="oui (démo)"; store.set(LK.abs,L); return a; },
+  async adminBulkDecide(t,items,sync){ const L=store.get(LK.abs,[]), M={orale:"orale",poster:"poster",oral_poster:"poster",refuse:"refuse"}, out=[], now=new Date().toISOString();
+    (items||[]).forEach(x=>{ const a=L.find(y=>y.ref===x.ref); if(!a) return; if(x.finale){ a.decision_finale=x.finale; a.date_decision_finale=now; if(sync){ a.decision=M[x.finale]; a.date_decision=now; } } else { delete a.decision_finale; delete a.date_decision_finale; } out.push(a); });
+    store.set(LK.abs,L); return {updated:out,missing:[]}; },
   async adminSendMail(t,refs,subject,body,modele,mark){ if(mark==="bourse"){ const L=store.get(LK.abs,[]); L.forEach(a=>{ if(refs.includes(a.ref)) a.bourse_notifie=new Date().toISOString(); }); store.set(LK.abs,L); } const log=store.get(LK.log,[]); log.push({date:new Date().toISOString(),modele,objet:subject,nb:refs.length,refs:refs.join(", ")}); store.set(LK.log,log); return {sent:refs.length,failed:[],quota:null}; },
   async adminUpdateAbstract(t,ref,o){ const L=store.get(LK.abs,[]); const a=L.find(x=>x.ref===ref); Object.assign(a,o,{modifie:new Date().toISOString()}); store.set(LK.abs,L); return a; },
   async adminBourseSave(t,updates){ const L=store.get(LK.abs,[]); const out=[]; (updates||[]).forEach(u=>{ const a=L.find(x=>x.ref===u.ref); if(!a) return; ["bourse_note","bourse_statut","bourse_orig"].forEach(k=>{ if(k in u) a[k]=String(u[k]??""); }); out.push(a); }); store.set(LK.abs,L); return out; },
@@ -788,18 +795,66 @@ function bourseGrid(){ const B=CFG.bourse;
       <div class="field"><label for="g-el">Candidatures éligibles</label><select class="box" id="g-el"><option value="non_refuses"${B.eligible==="non_refuses"?" selected":""}>Résumés non refusés</option><option value="acceptes"${B.eligible==="acceptes"?" selected":""}>Résumés acceptés uniquement</option></select></div></div>
     <div class="row"><button class="btn" id="g-save">Enregistrer la grille</button><span class="small" id="g-sum"></span></div></div>`; }
 
+/* ---- Proposition issue de l'évaluation et des sessions (comparaison avec le statut) ---- */
+const PROP_L={orale:"Orale",poster:"Poster",reserve:"Sous réserve",attente:"Attente",refus:"Refus",reorientation:"Réorientation",oralposter:"Oral ou poster",refuse:"Refus",revision:"Révision"};
+function propMap(){ const m={}; if(!S.data) return m; const eq=equityMap(), ses={};
+  (S.sesDraft||CFG.sessions||[]).forEach(x=>(x.refs||[]).forEach(r=>ses[r]=x));
+  S.data.abstracts.forEach(a=>{ const E=evalsOf(a), D=E.map(e=>e.decision).filter(Boolean); let av="";
+    if(D.length){ const c={}; D.forEach(d=>c[d]=(c[d]||0)+1); av=Object.entries(c).sort((x,y)=>y[1]-x[1])[0][0]; }
+    else if(scoreOf(a)!=null) av=(eq[a.ref]||{}).adj||suggest(a);
+    const se=ses[a.ref]; let fmt=se?(se.format||(/^SO/i.test(se.id||"")?"Orale":/^SP/i.test(se.id||"")?"Poster":"")):"";
+    const prop=fmt==="Orale"?"orale":fmt==="Poster"?"poster":av==="orale"||av==="oralposter"||av==="reserve"?(se?"poster":av):av==="poster"?"poster":av==="refus"||av==="refuse"?"refuse":av?av:"";
+    const d=a.decision||"en_attente";
+    const ecart=d!=="en_attente"&&prop&&((d==="orale"&&prop!=="orale")||(d==="poster"&&prop!=="poster")||(d==="refuse"&&prop!=="refuse")||((d==="orale"||d==="poster")&&(prop==="refuse"||prop==="attente")));
+    const p3=!prop?"":prop==="orale"?"orale":prop==="poster"?"poster":"refuse";
+    m[a.ref]={av,cls:clsOf(a),se,fmt,prop:p3,ecart}; });
+  return m; }
+function propCell(p){ if(!p||!p.prop) return `<span class="small">—</span>`;
+  const col=p.prop==="orale"?"var(--oral)":p.prop==="poster"?"var(--ok)":"var(--danger)";
+  return `<b style="color:${col}">${p.prop==="orale"?"Orale":p.prop==="poster"?"Poster":"Refus"}</b>`; }
+function propCellOld(p){ if(!p||(!p.av&&!p.se)) return `<span class="small">—</span>`;
+  const col=p.prop==="orale"?"var(--oral)":p.prop==="poster"?"var(--ok)":p.prop==="refuse"?"var(--danger)":"var(--wait)";
+  return `<div><b style="color:${col}">${esc(PROP_L[p.prop]||PROP_L[p.av]||"")}</b>${p.cls!=null?` <span class="small mono">${p.cls}</span>`:""}</div>${p.se?`<div class="small"><span class="mono">${esc(p.se.id||"")}</span> ${esc(String(p.se.name||"").slice(0,48))}${String(p.se.name||"").length>48?"…":""}</div>`:p.av?`<div class="small">hors session</div>`:""}${p.ecart?`<div class="small" style="color:var(--danger);font-weight:600">≠ statut</div>`:""}`; }
+
+const FINALE={orale:{l:"Orale acceptée",c:"var(--oral)"},poster:{l:"Poster accepté",c:"var(--ok)"},oral_poster:{l:"Orale → poster",c:"#b45309"},refuse:{l:"Refusé",c:"var(--danger)"}};
+function finaleFromProp(a,p){ if(!p||!p.prop) return "";
+  if(p.prop==="orale") return "orale"; if(p.prop==="refuse") return "refuse";
+  const wantedOral=/orale/i.test(a.mode||"")||evalsOf(a).some(e=>e.decision==="orale")||a.decision==="orale";
+  return wantedOral?"oral_poster":"poster"; }
+function finaleCell(a){ const f=FINALE[a.decision_finale]; return f?`<b style="color:${f.c}">${f.l}</b>`:`<span class="small">—</span>`; }
+
 /* ---- Résumés list ---- */
-function filtered(){ const q=S.q.trim().toLowerCase(); return S.data.abstracts.filter(a=>(S.filter==="all"||(a.decision||"en_attente")===S.filter)&&(!S.theme||a.thematique===S.theme)&&
-  (!q||[a.ref,a.titre,a.nom,a.prenom,a.email,a.etablissement,a.auteurs].join(" ").toLowerCase().includes(q))).sort((x,y)=>String(y.date).localeCompare(String(x.date))); }
+function filtered(){ const q=S.q.trim().toLowerCase(), PM=S.propF?propMap():null; return S.data.abstracts.filter(a=>(S.filter==="all"||(a.decision||"en_attente")===S.filter)&&(!S.theme||a.thematique===S.theme)&&
+  (!PM||(S.propF==="ecart"?PM[a.ref].ecart:S.propF==="none"?!PM[a.ref].prop:PM[a.ref].prop===S.propF))&&(!S.modeF||(a.mode||"")===S.modeF)&&(!S.finF||(S.finF==="none"?!a.decision_finale:a.decision_finale===S.finF))&&
+  (!q||[a.ref,a.titre,a.nom,a.prenom,a.email,a.etablissement,a.auteurs].join(" ").toLowerCase().includes(q))).sort(listSorter()); }
+async function bulkFinale(){ const refs=[...S.sel], f=S.bkF??"prop", sync=S.bkSync!==false, PM=f==="prop"?propMap():null;
+  const items=refs.map(r=>{ const a=S.data.abstracts.find(x=>x.ref===r); return {ref:r,finale:f==="prop"?finaleFromProp(a,PM[r]):f}; }).filter(x=>f!=="prop"||x.finale);
+  if(!items.length){ toast("Aucune proposition disponible pour ces résumés (non évalués)."); return; }
+  const lab=f==="prop"?"selon la proposition":f?FINALE[f].l:"effacer la décision finale";
+  if(!S.bkArm){ S.bkArm=items.length+" résumé(s) : "+lab+(sync&&f?" · statut mis à jour, aucun e-mail":""); render(); return; } S.bkArm=null;
+  try{ let n=0; for(let i=0;i<items.length;i+=100){ toast("Enregistrement… "+Math.min(items.length,i+100)+" / "+items.length,60000); const r=await API.adminBulkDecide(S.token,items.slice(i,i+100),sync); r.updated.forEach(u=>Object.assign(S.data.abstracts.find(x=>x.ref===u.ref)||{},u)); n+=r.updated.length; }
+    S.sel.clear(); render(); toast(n+" décision(s) finale(s) enregistrée(s)."); }catch(e){ toast(e.message,9000); } }
+function listSorter(){ const k=S.sortK||"date", d=S.sortD||1, PM=k==="prop"?propMap():null, ST=["orale","poster","revision","en_attente","refuse"], PR={orale:0,poster:1,refuse:2};
+  const val=a=>k==="ref"?a.ref:k==="titre"?nfd(a.titre):k==="auteur"?nfd(a.nom+" "+a.prenom):k==="mode"?nfd(a.mode):k==="statut"?ST.indexOf(a.decision||"en_attente"):k==="finale"?(["orale","oral_poster","poster","refuse"].indexOf(a.decision_finale||"")+5)%5:k==="prop"?[PR[PM[a.ref].prop]??3,-(PM[a.ref].cls??-1)]:String(a.date);
+  const cmp=(x,y)=>Array.isArray(x)?(x[0]-y[0]||x[1]-y[1]):typeof x==="number"?x-y:String(x).localeCompare(String(y),"fr");
+  return (x,y)=>{ const r=cmp(val(x),val(y)); return (k==="date"&&!S.sortK?-r:r*d)||x.ref.localeCompare(y.ref); }; }
 function adminList(){
-  const L=filtered(),c=counts(),CNT=submitCounts(); const allSel=L.length&&L.every(a=>S.sel.has(a.ref));
+  const L=filtered(),c=counts(),CNT=submitCounts(), PM=propMap(); const allSel=L.length&&L.every(a=>S.sel.has(a.ref));
+  const TH=(k,l,opts,cur)=>{ const on=(S.sortK||"date")===k, ar=on?((S.sortD||1)*(k==="date"&&!S.sortK?-1:1)>0?"▲":"▼"):"↕";
+    return `<th style="vertical-align:top"><button class="th-sort" data-sort="${k}" title="Trier">${l} <span style="opacity:${on?1:.35}">${ar}</span></button>${opts?`<select class="th-f" data-colf="${k==="statut"?"statut":k}" aria-label="Filtrer ${l}">${opts.map(([v,t])=>`<option value="${esc(v)}"${v===cur?" selected":""}>${esc(t)}</option>`).join("")}</select>`:""}</th>`; };
   return `<div class="fchips">${[["all","Tous"],...Object.keys(STATUS).map(k=>[k,STATUS[k].short])].map(([k,l])=>`<button class="fchip" data-filter="${k}" aria-pressed="${S.filter===k}">${l} · ${c[k]}</button>`).join("")}</div>
   <div class="toolbar"><input class="search" id="a-q" type="search" placeholder="Rechercher : référence, titre, auteur, établissement…" value="${esc(S.q)}">
     <select class="box" id="a-theme"><option value="">Toutes les thématiques</option>${CFG.themes.map(t=>`<option${t===S.theme?" selected":""}>${esc(t)}</option>`).join("")}</select></div>
-  <div class="table-wrap"><table><thead><tr><th class="cb"><input type="checkbox" id="sel-all" aria-label="Tout sélectionner"${allSel?" checked":""}></th><th>Réf.</th><th>Titre</th><th>Auteur correspondant</th><th>Souhait</th><th>Statut</th><th>Reçu le</th></tr></thead><tbody>
+  <div class="bulkbar"><span><b>${S.sel.size}</b> sélectionné${S.sel.size>1?"s":""} · ${L.length} affiché${L.length>1?"s":""}</span>
+    <button class="btn ghost sm" id="bk-selall">Sélectionner les ${L.length} résumés filtrés</button>${S.sel.size?`<button class="btn text sm" id="bk-clear">Désélectionner</button>`:""}
+    <span class="spacer"></span>
+    <label class="small" for="bk-f">Décision finale</label><select class="box" id="bk-f" style="padding:6px 8px;font-size:13px">${[["prop","Selon la proposition"],...Object.entries(FINALE).map(([k,v])=>[k,v.l]),["","Effacer la décision finale"]].map(([k,l])=>`<option value="${k}"${(S.bkF??"prop")===k?" selected":""}>${l}</option>`).join("")}</select>
+    <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="bk-sync"${S.bkSync!==false?" checked":""}>mettre aussi à jour le statut (sans e-mail)</label>
+    ${S.bkArm?`<button class="btn sm" id="bk-go" style="background:var(--danger)">Confirmer : ${esc(S.bkArm)}</button><button class="btn text sm" id="bk-no">Annuler</button>`:`<button class="btn sm" id="bk-go"${S.sel.size?"":" disabled"}>Appliquer à ${S.sel.size} résumé${S.sel.size>1?"s":""}</button>`}</div>
+  <div class="table-wrap"><table><thead><tr><th class="cb"><input type="checkbox" id="sel-all" aria-label="Tout sélectionner"${allSel?" checked":""}></th>${TH("ref","Réf.")}${TH("titre","Titre")}${TH("auteur","Auteur correspondant")}${TH("mode","Souhait",[["","Tous"],...[...new Set(S.data.abstracts.map(a=>a.mode||""))].filter(Boolean).sort().map(m=>[m,m])],S.modeF||"")}${TH("prop","Proposition",[["","Toutes"],["orale","Orale"],["poster","Poster"],["refuse","Refus"],["ecart","≠ statut"],["none","Non évalué"]],S.propF||"")}${TH("finale","Décision finale",[["","Toutes"],...Object.entries(FINALE).map(([k,v])=>[k,v.l]),["none","Non décidée"]],S.finF||"")}${TH("statut","Statut",[["","Tous"],...Object.keys(STATUS).map(k=>[k,STATUS[k].short])],S.filter==="all"?"":S.filter)}${TH("date","Reçu le")}</tr></thead><tbody>
   ${L.length?L.map(a=>`<tr class="clk" data-ref="${esc(a.ref)}" tabindex="0"><td class="cb"><input type="checkbox" data-sel="${esc(a.ref)}" aria-label="Sélectionner ${esc(a.ref)}"${S.sel.has(a.ref)?" checked":""}></td><td class="mono">${esc(a.ref)}</td><td><div class="t-title">${esc(a.titre)}</div><div class="small">${esc(a.thematique)}</div></td>
-    <td>${nameN(a,CNT)}<div class="small">${esc(a.etablissement)}</div><div class="row" style="gap:6px;margin-top:4px">${waBadge(a)}${a.bourse==="Oui"?`<span class="wa" style="color:var(--accent);background:var(--accent-soft)">Bourse</span>`:""}</div></td><td class="small">${esc(a.mode)}</td><td>${chip(a.decision||"en_attente")}${a.notifie?`<div class="small" style="margin-top:4px">✉ notifié</div>`:""}</td><td class="small mono">${esc(fmtDate(a.date))}</td></tr>`).join("")
-    :`<tr><td colspan="7" class="empty">${S.data.abstracts.length?"Aucun résumé ne correspond à ces filtres.":"Aucun résumé reçu pour l'instant. Les soumissions apparaîtront ici dès leur envoi."}</td></tr>`}</tbody></table></div>
+    <td>${nameN(a,CNT)}<div class="small">${esc(a.etablissement)}</div><div class="row" style="gap:6px;margin-top:4px">${waBadge(a)}${a.bourse==="Oui"?`<span class="wa" style="color:var(--accent);background:var(--accent-soft)">Bourse</span>`:""}</div></td><td class="small">${esc(a.mode)}</td><td>${propCell(PM[a.ref])}</td><td>${finaleCell(a)}</td><td>${chipS(a.decision||"en_attente")}${a.notifie?`<div class="small" style="margin-top:4px">✉ notifié</div>`:""}</td><td class="small mono">${esc(fmtDate(a.date))}</td></tr>`).join("")
+    :`<tr><td colspan="9" class="empty">${S.data.abstracts.length?"Aucun résumé ne correspond à ces filtres.":"Aucun résumé reçu pour l'instant. Les soumissions apparaîtront ici dès leur envoi."}</td></tr>`}</tbody></table></div>
   ${S.sel.size?`<div class="selbar"><b>${S.sel.size} sélectionné${S.sel.size>1?"s":""}</b><span class="spacer"></span><button class="btn sm" id="sel-mail">Envoyer un e-mail</button><button class="btn sm" id="sel-clear">Désélectionner</button></div>`:""}`;
 }
 
@@ -1449,9 +1504,16 @@ function bindAdmin(){
     $$("[data-filter]").forEach(b=>b.onclick=()=>{S.filter=b.dataset.filter;render();});
     const q=$("#a-q"); q.addEventListener("input",()=>{ S.q=q.value; const p=q.selectionStart; render(); const n=$("#a-q"); n.focus(); n.setSelectionRange(p,p); });
     $("#a-theme").onchange=e=>{S.theme=e.target.value;render();};
+    $$("[data-sort]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const k=b.dataset.sort; if(S.sortK===k) S.sortD=-(S.sortD||1); else { S.sortK=k; S.sortD=1; } render(); });
+    $$("[data-colf]").forEach(sl=>{ sl.onclick=e=>e.stopPropagation(); sl.onchange=e=>{ const k=sl.dataset.colf; if(k==="statut") S.filter=sl.value||"all"; else if(k==="prop") S.propF=sl.value; else if(k==="mode") S.modeF=sl.value; else if(k==="finale") S.finF=sl.value; render(); }; });
+    $("#bk-selall")&&($("#bk-selall").onclick=()=>{ filtered().forEach(a=>S.sel.add(a.ref)); S.bkArm=null; render(); });
+    $("#bk-clear")&&($("#bk-clear").onclick=()=>{ S.sel.clear(); S.bkArm=null; render(); });
+    $("#bk-f")&&($("#bk-f").onchange=e=>{ S.bkF=e.target.value; S.bkArm=null; render(); });
+    $("#bk-sync")&&($("#bk-sync").onchange=e=>{ S.bkSync=e.target.checked; });
+    $("#bk-go")&&($("#bk-go").onclick=bulkFinale); $("#bk-no")&&($("#bk-no").onclick=()=>{ S.bkArm=null; render(); });
     $$("tr[data-ref]").forEach(tr=>{ const open=()=>openDrawer(tr.dataset.ref); tr.onclick=e=>{ if(e.target.closest(".cb")) return; open(); }; tr.onkeydown=e=>{ if(e.key==="Enter"&&!e.target.closest(".cb")) open(); }; });
-    $$("[data-sel]").forEach(cb=>cb.onchange=()=>{ cb.checked?S.sel.add(cb.dataset.sel):S.sel.delete(cb.dataset.sel); render(); });
-    $("#sel-all").onchange=e=>{ filtered().forEach(a=>e.target.checked?S.sel.add(a.ref):S.sel.delete(a.ref)); render(); };
+    $$("[data-sel]").forEach(cb=>cb.onchange=()=>{ cb.checked?S.sel.add(cb.dataset.sel):S.sel.delete(cb.dataset.sel); S.bkArm=null; render(); });
+    $("#sel-all").onchange=e=>{ filtered().forEach(a=>e.target.checked?S.sel.add(a.ref):S.sel.delete(a.ref)); S.bkArm=null; render(); };
     $("#sel-mail")&&($("#sel-mail").onclick=()=>{ S.comp=newComp([...S.sel]); S.atab="com"; render(); });
     $("#sel-clear")&&($("#sel-clear").onclick=()=>{ S.sel.clear(); render(); });
   }
@@ -1514,7 +1576,9 @@ function exportCSV(){
   const cols=[["ref","Référence"],["date","Date de soumission"],["decision","Statut"],["nom","Nom"],["prenom","Prénom"],["email","E-mail"],["tel","Téléphone"],["statut_pro","Statut professionnel"],["etablissement","Établissement"],["wilaya","Wilaya"],["titre","Titre"],["type_travail","Nature du travail"],["thematique","Thématique"],["mode","Présentation souhaitée"],["auteurs","Auteurs"],["affiliations","Affiliations"],["introduction","Introduction"],["methodes","Matériel et méthodes"],["resultats","Résultats"],["conclusion","Conclusion"],["motscles","Mots-clés"],["conflits","Conflits d'intérêts"],["commentaire","Message à l'auteur"],["note_interne","Note interne"],["date_decision","Date de décision"],["notifie","Auteur notifié"],["whatsapp","WhatsApp"],["bourse","Candidat bourse"],["age","Âge"],["region","Région"],["lettre","Lettre de motivation"],["bourse_note","Note comité bourse"],["bourse_total","Note bourse /100"],["bourse_rang","Rang bourse"],["bourse_statut","Décision bourse"]];
   const cell=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
   const BR={}; try{ bourseRanking().rows.forEach(x=>BR[x.a.ref]=x); }catch(e){}
-  const val=(a,k)=>k==="region"?regionOf(a.wilaya):k==="bourse_total"?(BR[a.ref]?BR[a.ref].total:""):k==="bourse_rang"?(BR[a.ref]?BR[a.ref].rank:""):k==="bourse_statut"?(a.bourse==="Oui"?BOURSE_STATUS[a.bourse_statut||""].l:""):a[k];
+  let PM={}; try{ PM=propMap(); }catch(e){}
+  const pi=cols.findIndex(c=>c[0]==="mode")+1; cols.splice(pi,0,["prop_format","Proposition"],["prop_session","Session proposée"],["decision_finale","Décision finale"]);
+  const val=(a,k)=>k==="decision_finale"?((FINALE[a.decision_finale]||{}).l||""):k.startsWith("prop_")?(p=>!p?"":k==="prop_av"?(PROP_L[p.av]||p.av||""):k==="prop_score"?(p.cls??""):k==="prop_session"?(p.se?(p.se.id||"")+" — "+(p.se.name||""):""):k==="prop_format"?({orale:"Orale",poster:"Poster",refuse:"Refus"}[p.prop]||""):(p.ecart?"Oui":""))(PM[a.ref]):k==="region"?regionOf(a.wilaya):k==="bourse_total"?(BR[a.ref]?BR[a.ref].total:""):k==="bourse_rang"?(BR[a.ref]?BR[a.ref].rank:""):k==="bourse_statut"?(a.bourse==="Oui"?BOURSE_STATUS[a.bourse_statut||""].l:""):a[k];
   const rows=[cols.map(c=>cell(c[1])).join(";")].concat([...S.data.abstracts].sort((a,b)=>a.ref.localeCompare(b.ref)).map(a=>cols.map(([k])=>cell(k==="decision"?(STATUS[a[k]]||STATUS.en_attente).label:val(a,k))).join(";")));
   const blob=new Blob(["\ufeff"+rows.join("\r\n")],{type:"text/csv;charset=utf-8"});
   const u=URL.createObjectURL(blob), l=document.createElement("a"); l.href=u; l.download="resumes-congres-fap-"+new Date().toISOString().slice(0,10)+".csv"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000);

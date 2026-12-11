@@ -255,6 +255,26 @@ async function adminDecide(ctx, token, ref, decision, commentaire, note, mail) {
   await hSet(K.abs, ref, a);
   return Object.assign({}, a, mailError ? { mailError } : {});
 }
+const FINALE = { orale: 'orale', poster: 'poster', oral_poster: 'poster', refuse: 'refuse' };
+async function adminBulkDecide(ctx, token, items, sync) {
+  auth(token);
+  if (!Array.isArray(items) || !items.length) fail('Aucun résumé sélectionné.');
+  if (items.length > 600) fail('600 résumés maximum par lot.');
+  const list = items.map(x => ({ ref: String(x && x.ref || '').trim().toUpperCase(), f: String(x && x.finale || '') })).filter(x => x.ref);
+  if (list.some(x => x.f && !FINALE[x.f])) fail('Décision finale inconnue.');
+  const refs = [...new Set(list.map(x => x.ref))];
+  const raw = (await db().hmget(K.abs, ...refs)) || {};
+  const byRef = {}; refs.forEach((r, i) => { const v = parse(Array.isArray(raw) ? raw[i] : raw[r]); if (v) byRef[r] = v; });
+  const out = [], missing = [], now = nowIso();
+  for (const x of list) {
+    const a = byRef[x.ref]; if (!a) { missing.push(x.ref); continue; }
+    if (x.f) { a.decision_finale = x.f; a.date_decision_finale = now; if (sync) { a.decision = FINALE[x.f]; a.date_decision = now; } }
+    else { delete a.decision_finale; delete a.date_decision_finale; }
+    if (!out.includes(a)) out.push(a);
+  }
+  if (out.length) { const h = {}; out.forEach(a => { h[a.ref] = JSON.stringify(a); }); await db().hset(K.abs, h); }
+  return { updated: out, missing };
+}
 async function adminSendMail(ctx, token, refs, subject, body, modele, mark) {
   auth(token);
   if (!Array.isArray(refs) || !refs.length) fail('Aucun destinataire.');
@@ -471,7 +491,7 @@ async function programmeMail(ctx, key, to, subject, text) {
 }
 
 const ACTIONS = { getPublicConfig, submitAbstract, getStatus, sendContact, adminLogin, adminData,
-  adminSaveSettings, adminDecide, adminSendMail, adminMarkRead, adminReply, adminTestMail, adminUpdateAbstract, adminDeleteAbstract, adminBourseSave,
+  adminSaveSettings, adminDecide, adminBulkDecide, adminSendMail, adminMarkRead, adminReply, adminTestMail, adminUpdateAbstract, adminDeleteAbstract, adminBourseSave,
   adminEvalSave, adminEvalDelete, adminEvalImport, programmeLookup, programmeSessions, programmeRegLookup, programmeMail };
 
 /* ---------------- Handler Vercel ---------------- */
